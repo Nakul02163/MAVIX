@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniLauncher — Premium offline Minecraft launcher</title>
+  <meta name="description" content="A clean, private offline Minecraft launcher with Fabric and Forge, profiles and a safe mods manager. No account, no telemetry." />
+  <meta property="og:title" content="MiniLauncher — Your Minecraft, your rules" />
+  <meta property="og:description" content="Offline singleplayer. Fabric & Forge. Zero telemetry." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://ghuduguu.github.io/minecraft-launcher/" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236ea8ff'/%3E%3Ctext x='32' y='44' font-size='38' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="glow glow-a" aria-hidden="true"></div>
+  <div class="glow glow-b" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="#top" aria-label="MiniLauncher home">
+        <span class="brand-mark">M</span>
+        <span class="brand-name">MiniLauncher</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#download">Download</a>
+        <a href="#faq">FAQ</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+      <a class="nav-cta" href="https://github.com/ghuduguu/minecraft-launcher" target="_blank" rel="noopener">GitHub <span>↗</span></a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero wrap">
+      <div class="hero-copy" data-reveal>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> v1.0 · Offline · Fabric &amp; Forge</div>
+        <h1>Your Minecraft.<br /><span>Your rules.</span></h1>
+        <p class="lede">
+          A beautifully simple launcher for offline singleplayer and modded play.
+          No account login, no telemetry, no clutter — press Play and you're in.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="#download">Download for Windows <span>↓</span></a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/ghuduguu/minecraft-launcher" target="_blank" rel="noopener">View source</a>
+        </div>
+        <div class="hero-meta">
+          <span>✓ 100% free &amp; open source</span>
+          <span>✓ Windows 10 / 11</span>
+          <span>✓ No Microsoft account</span>
+        </div>
+      </div>
+
+      <div class="hero-visual" data-reveal>
+        <div class="visual-glow" aria-hidden="true"></div>
+        <div class="app-window">
+          <div class="titlebar">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <span>MiniLauncher — Minecraft (offline)</span>
+            <span class="titlebar-spacer"></span>
+          </div>
+          <div class="app-body">
+            <div class="app-head">
+              <span class="app-mark">M</span>
+              <div>
+                <div class="app-name">MiniLauncher</div>
+                <div class="app-sub">Offline singleplayer · Fabric &amp; Forge</div>
+              </div>
+              <span class="app-badge">● OFFLINE</span>
+            </div>
+            <div class="app-split">
+              <div class="app-panel">
+                <div class="app-section">PROFILE</div>
+                <div class="app-field">Default <span class="app-mini">+ ✎ ✕</span></div>
+                <div class="app-section">GAME</div>
+                <div class="app-grid">
+                  <span>Username</span><b>Player</b>
+                  <span>Version</span><b>26.3</b>
+                  <span>Loader</span><b>Fabric 0.20.1</b>
+                  <span>RAM</span><b>4 GB</b>
+                </div>
+                <div class="app-summary">
+                  <div class="app-section">LAUNCH SUMMARY</div>
+                  <div><span>Minecraft</span><b>26.3</b></div>
+                  <div><span>Loader</span><b>Fabric 0.20.1</b></div>
+                  <div><span>Status</span><b class="app-ready">Ready to play</b></div>
+                </div>
+                <div class="app-play">▶ &nbsp; Play</div>
+              </div>
+              <div class="app-panel app-console">
+                <div class="app-console-head">Console <span class="app-status">● Ready</span></div>
+                <div class="app-log">
+                  <div>Using game directory: .minecraft</div>
+                  <div>Loaded 103 releases.</div>
+                  <div class="ok">Install complete.</div>
+                  <div>Launching Fabric 0.20.1…</div>
+                </div>
+                <div class="app-progress"><span></span></div>
+                <div class="app-foot">No telemetry · Official sources only</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRUST STRIP -->
+    <section class="trust" data-reveal>
+      <div class="wrap trust-grid">
+        <div><span class="trust-icon">◇</span><div><b>No login</b><small>Offline UUID from your name</small></div></div>
+        <div><span class="trust-icon">◎</span><div><b>No telemetry</b><small>Zero analytics or tracking</small></div></div>
+        <div><span class="trust-icon">⬡</span><div><b>Official only</b><small>Host allowlist in code</small></div></div>
+        <div><span class="trust-icon">♢</span><div><b>Never deletes</b><small>Your saves stay yours</small></div></div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section id="features" class="wrap section" data-reveal>
+      <div class="section-head">
+        <span class="kicker">WHY MINILAUNCHER</span>
+        <h2>Everything you need.<br /><span>Nothing you don't.</span></h2>
+      </div>
+      <div class="feature-grid">
+        <article class="card">
+          <span class="card-icon">◈</span>
+          <h3>Offline play</h3>
+          <p>Play singleplayer instantly — your username becomes a local UUID. No Microsoft account required.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon">⬡</span>
+          <h3>Fabric &amp; Forge</h3>
+          <p>Pick your loader and version. Official metadata and signed installers are handled for you.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon">▤</span>
+          <h3>Profiles</h3>
+          <p>Save separate setups with their own version, loader and RAM. Switch between them in a click.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon">◫</span>
+          <h3>Mods manager</h3>
+          <p>Toggle mods with a checkbox. Files are only renamed to <code>.jar.disabled</code> — never deleted.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon">◇</span>
+          <h3>Privacy first</h3>
+          <p>A strict domain allowlist. No third-party SDKs, no analytics, no data leaving your machine.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon">↻</span>
+          <h3>Reuses your world</h3>
+          <p>Works inside your existing <code>.minecraft</code>. Saves, resource packs and mods stay exactly put.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon">🖼</span>
+          <h3>Skins &amp; backups</h3>
+          <p>Apply an offline PNG skin and ZIP-backup any world. Old skins and worlds are never removed.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon">⚙</span>
+          <h3>Advanced control</h3>
+          <p>Per-profile Java path and JVM arguments, dark/light theme, and mod search when you need more control.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how" class="wrap section" data-reveal>
+      <div class="section-head">
+        <span class="kicker">GET STARTED</span>
+        <h2>Three steps. That's it.</h2>
+      </div>
+      <div class="steps">
+        <article class="step">
+          <span class="step-num">01</span>
+          <h3>Download</h3>
+          <p>Grab the single <code>.exe</code>. No installer, no dependencies to hunt down.</p>
+        </article>
+        <article class="step">
+          <span class="step-num">02</span>
+          <h3>Install</h3>
+          <p>Choose a version and loader, then hit <b>Install / Update</b>. Files verify by SHA1.</p>
+        </article>
+        <article class="step">
+          <span class="step-num">03</span>
+          <h3>Play</h3>
+          <p>Enter any name and press Play. Your mods and worlds are right where you left them.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- LOADERS -->
+    <section class="wrap section loaders-section" data-reveal>
+      <div class="loader-card">
+        <div class="loader-top"><span class="loader-mark fabric">F</span><div><h3>Fabric</h3><p>Lightweight and fast</p></div></div>
+        <ul><li>Official meta API</li><li>Latest loader auto-detected</li><li>KnotClient + JVM flags handled</li></ul>
+      </div>
+      <div class="loader-card">
+        <div class="loader-top"><span class="loader-mark forge">G</span><div><h3>Forge</h3><p>For the big modpacks</p></div></div>
+        <ul><li>Signed official installer</li><li>SHA1 verified before running</li><li>Binary patching done for you</li></ul>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD -->
+    <section id="download" class="download-band" data-reveal>
+      <div class="wrap download-inner">
+        <div>
+          <span class="kicker">READY WHEN YOU ARE</span>
+          <h2>Let's get you in-game.</h2>
+          <p>One file, no setup wizard. Run it and start playing within minutes.</p>
+        </div>
+        <div class="download-actions">
+          <a class="btn btn-primary btn-lg" id="downloadBtn" href="https://github.com/ghuduguu/minecraft-launcher/releases/latest" target="_blank" rel="noopener">Download .exe <span>↓</span></a>
+          <p class="fineprint">Windows may show an “unknown publisher” warning for free unsigned builds. <a href="#faq">Here's why →</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="wrap section faq" data-reveal>
+      <div class="section-head">
+        <span class="kicker">GOOD QUESTIONS</span>
+        <h2>Things people ask.</h2>
+      </div>
+      <div class="faq-list">
+        <details open>
+          <summary>Is this a cracked launcher?</summary>
+          <p>No. It is an offline singleplayer launcher. Multiplayer, Realms and Microsoft account features are not included.</p>
+        </details>
+        <details>
+          <summary>Why does Windows warn me about the .exe?</summary>
+          <p>Code-signing certificates cost money, so free builds are unsigned. SmartScreen shows a one-time warning. The source is public and every build is generated by GitHub Actions — you can audit it or build it yourself.</p>
+        </details>
+        <details>
+          <summary>Will it touch my existing Minecraft files?</summary>
+          <p>It only writes version files, libraries and assets in the chosen game folder. Saves, mods and resource packs are never deleted or modified.</p>
+        </details>
+        <details>
+          <summary>Which loaders are supported?</summary>
+          <p>Fabric and Forge. Choose one from the Loader dropdown and the launcher takes care of the rest.</p>
+        </details>
+        <details>
+          <summary>Does it send my data anywhere?</summary>
+          <p>No. Network access is restricted to Mojang/Minecraft, Fabric and Forge hosts. Read the <a href="privacy.html">privacy policy</a>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <div class="footer-brand"><span class="brand-mark small">M</span><div><b>MiniLauncher</b><small>Built for offline play.</small></div></div>
+      <div class="footer-links">
+        <a href="https://github.com/ghuduguu/minecraft-launcher" target="_blank" rel="noopener">Source</a>
+        <a href="https://github.com/ghuduguu/minecraft-launcher/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

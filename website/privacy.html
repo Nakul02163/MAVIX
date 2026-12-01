@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy — MiniLauncher</title>
+  <meta name="description" content="MiniLauncher privacy policy: no telemetry, a strict official-domain allowlist, and no deletion of your Minecraft data." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236ea8ff'/%3E%3Ctext x='32' y='44' font-size='38' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="glow glow-a" aria-hidden="true"></div>
+  <div class="glow glow-b" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="index.html" aria-label="MiniLauncher home">
+        <span class="brand-mark">M</span>
+        <span class="brand-name">MiniLauncher</span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html#features">Features</a>
+        <a href="index.html#how">How it works</a>
+        <a href="index.html#download">Download</a>
+        <a href="index.html#faq">FAQ</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+      <a class="nav-cta" href="https://github.com/ghuduguu/minecraft-launcher" target="_blank" rel="noopener">GitHub <span>↗</span></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap page-head" data-reveal>
+      <div class="eyebrow"><span class="eyebrow-dot"></span> Plain language, no fine print</div>
+      <h1>Privacy, <span>by design.</span></h1>
+      <p class="lede">MiniLauncher was built so your data stays yours. Here is exactly what it does — and what it never does.</p>
+    </section>
+
+    <section class="wrap section" data-reveal>
+      <div class="policy-grid">
+        <article class="policy-card good">
+          <h3>✓ What it does</h3>
+          <p>Downloads version lists, game jars, libraries and assets from official Mojang servers. Stores them in your existing <code>.minecraft</code> folder. Saves settings in <code>MiniLauncher/config.json</code>. Starts the game with local Java.</p>
+        </article>
+        <article class="policy-card bad">
+          <h3>✕ What it does not do</h3>
+          <p>No telemetry, analytics or usage tracking. No ads or third-party SDKs. It never reads your documents, browser data or passwords, and never uploads your data anywhere.</p>
+        </article>
+      </div>
+
+      <div class="section-head" style="margin-top:56px;">
+        <span class="kicker">NETWORK</span>
+        <h2>Strict allowlist.</h2>
+        <p class="lede" style="margin-top:12px;">Every request is host-checked in code (<code>launcher/core/net.py</code>). Only these official domains are reachable — everything else is blocked.</p>
+      </div>
+      <ul class="allow-list">
+        <li><b>*.mojang.com, *.minecraft.net</b> <span>— vanilla game files</span></li>
+        <li><b>*.fabricmc.net</b> <span>— Fabric metadata and libraries</span></li>
+        <li><b>*.minecraftforge.net</b> <span>— Forge installer and libraries</span></li>
+      </ul>
+      <p class="lede" style="max-width:760px;">When you choose Forge, the launcher runs the official signed installer jar after verifying its SHA1 checksum. That installer only fetches from the same official hosts above.</p>
+
+      <div class="section-head" style="margin-top:56px;">
+        <span class="kicker">YOUR FILES</span>
+        <h2>Nothing gets deleted.</h2>
+      </div>
+      <p class="lede" style="max-width:760px;">Saves, mods and resource packs are never removed. Mods are enabled/disabled only by renaming <code>.jar</code> ↔ <code>.jar.disabled</code>. Deleting a profile removes only a settings entry — never your game files.</p>
+
+      <div class="section-head" style="margin-top:56px;">
+        <span class="kicker">OFFLINE MODE</span>
+        <h2>No account. No token.</h2>
+      </div>
+      <p class="lede" style="max-width:760px;">Login is offline: a UUID is generated locally from your username. No Microsoft account, token or personal information is sent to Mojang. Official multiplayer and Realms are therefore not available — this is expected.</p>
+
+      <p style="margin-top:44px;"><a class="btn btn-ghost" href="index.html">← Back to home</a></p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <div class="footer-brand"><span class="brand-mark small">M</span><div><b>MiniLauncher</b><small>Built for offline play.</small></div></div>
+      <div class="footer-links">
+        <a href="https://github.com/ghuduguu/minecraft-launcher" target="_blank" rel="noopener">Source</a>
+        <a href="https://github.com/ghuduguu/minecraft-launcher/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="index.html">Home</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
