@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +20,63 @@ STALE_ALLOWED = {
     "launcher/core/ms_auth.py": "legacy keyring service",
 }
 
-EXPECTED_ICON_SIZES = {(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)}
+REQUIRED_ICON_SIZES = {(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)}
+EXPECTED_ICON_SIZES = REQUIRED_ICON_SIZES | {(24, 24)}
+
+
+def _png_info(path: Path) -> tuple[int, int, set[tuple[int, int, int, int]]]:
+    """Read PNG dimensions + distinct RGBA colors with the stdlib only."""
+    data = path.read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("invalid PNG signature")
+    pos, idat = 8, b""
+    width = height = bitdepth = colortype = 0
+    while pos + 12 <= len(data):
+        length = struct.unpack(">I", data[pos : pos + 4])[0]
+        kind = data[pos + 4 : pos + 8]
+        chunk = data[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width, height, bitdepth, colortype, _, _, _ = struct.unpack(">IIBBBBB", chunk)
+        elif kind == b"IDAT":
+            idat += chunk
+        elif kind == b"IEND":
+            break
+    if not width or not height or bitdepth != 8 or colortype not in (2, 6):
+        raise ValueError("unsupported PNG format (need 8-bit RGB/RGBA)")
+    raw = zlib.decompress(idat)
+    channels = 3 if colortype == 2 else 4
+    bpp, stride = channels, width * channels
+    previous = bytearray(stride)
+    colors: set[tuple[int, int, int, int]] = set()
+    offset = 0
+    for _ in range(height):
+        filt = raw[offset]
+        offset += 1
+        line = bytearray(raw[offset : offset + stride])
+        offset += stride
+        for x in range(stride):
+            left = line[x - bpp] if x >= bpp else 0
+            up = previous[x]
+            upleft = previous[x - bpp] if x >= bpp else 0
+            if filt == 1:
+                predictor = left
+            elif filt == 2:
+                predictor = up
+            elif filt == 3:
+                predictor = (left + up) // 2
+            elif filt == 4:
+                estimate = left + up - upleft
+                pa, pb, pc = abs(estimate - left), abs(estimate - up), abs(estimate - upleft)
+                predictor = left if pa <= pb and pa <= pc else (up if pb <= pc else upleft)
+            else:
+                predictor = 0
+            line[x] = (line[x] + predictor) & 0xFF
+        for x in range(0, stride, bpp):
+            rgba = tuple(line[x : x + 3]) + ((line[x + 3],) if channels == 4 else (255,))
+            colors.add(rgba)  # type: ignore[arg-type]
+        previous = line
+    return width, height, colors
 
 
 def run_checks() -> list[str]:
@@ -34,6 +91,8 @@ def run_checks() -> list[str]:
         "main.py",
         "requirements.txt",
         "assets/icon.ico",
+        "assets/icon.png",
+        "Mavix.spec",
         "version_info_mavix.txt",
         "build_release.ps1",
         "build_exe.bat",
@@ -60,8 +119,22 @@ def run_checks() -> list[str]:
                     break
                 w, h = data[off] or 256, data[off + 1] or 256
                 sizes.add((w, h))
-            require(EXPECTED_ICON_SIZES.issubset(sizes),
-                    f"assets/icon.ico: sizes {sorted(sizes)} missing expected {sorted(EXPECTED_ICON_SIZES)}")
+            require(REQUIRED_ICON_SIZES.issubset(sizes),
+                    f"assets/icon.ico: sizes {sorted(sizes)} missing required {sorted(REQUIRED_ICON_SIZES)}")
+
+    # Matching 256x256 Toxic Lime Voxel PNG (transparent background).
+    png = ROOT / "assets" / "icon.png"
+    if png.is_file():
+        try:
+            width, height, colors = _png_info(png)
+            require((width, height) == (256, 256),
+                    f"assets/icon.png must be 256x256, got {width}x{height}")
+            require((124, 255, 0, 255) in colors,
+                    "assets/icon.png missing toxic lime #7CFF00")
+            require((42, 46, 53, 255) in colors,
+                    "assets/icon.png missing titanium grey #2A2E35")
+        except Exception as exc:
+            errors.append(f"assets/icon.png: {exc}")
 
     # ---------- 3. Version info + build script sync ----------
     version_info = ROOT / "version_info_mavix.txt"
@@ -77,6 +150,8 @@ def run_checks() -> list[str]:
         for needle in (
             "--name Mavix",
             "--icon=assets\\icon.ico",
+            '--add-data "assets\\icon.ico;assets"',
+            '--add-data "assets\\icon.png;assets"',
             "--version-file=version_info_mavix.txt",
             "dist\\Mavix\\Mavix.exe",
             "Mavix-Win64.zip",
@@ -88,6 +163,24 @@ def run_checks() -> list[str]:
     if bat.is_file():
         require("build_release.ps1" in bat.read_text(encoding="utf-8", errors="replace"),
                 "build_exe.bat must delegate to build_release.ps1")
+
+    # Running app + taskbar identity must use the same icon.
+    window = ROOT / "launcher" / "ui" / "main_window.py"
+    if window.is_file():
+        wtext = window.read_text(encoding="utf-8", errors="replace")
+        for needle in ("setWindowIcon", "AppUserModelID", "mavix.minecraft.launcher",
+                       'bundle_asset("assets/icon.ico")'):
+            require(needle in wtext, f"main_window.py missing icon wiring: {needle}")
+
+    # PyInstaller spec must embed and bundle the new icon (and not a stale spec).
+    require(not (ROOT / "MiniLauncher.spec").exists(),
+            "stale MiniLauncher.spec should be removed")
+    spec = ROOT / "Mavix.spec"
+    if spec.is_file():
+        stext = spec.read_text(encoding="utf-8", errors="replace")
+        for needle in ("('assets/icon.ico', 'assets')", "('assets/icon.png', 'assets')",
+                       "icon=['assets/icon.ico']"):
+            require(needle in stext, f"Mavix.spec missing icon wiring: {needle}")
 
     # ---------- 4. Workflow YAML sync (Pages intentionally removed) ----------
     wf_dir = ROOT / ".github" / "workflows"

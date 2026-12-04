@@ -34,6 +34,7 @@ if (-not (Test-Path "version_info_mavix.txt")) {
     --icon=assets\icon.ico `
     --version-file=version_info_mavix.txt `
     --add-data "assets\icon.ico;assets" `
+    --add-data "assets\icon.png;assets" `
     --add-data "static;static" `
     main.py
 
