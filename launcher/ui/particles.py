@@ -12,17 +12,17 @@ from PyQt6.QtWidgets import QWidget
 
 INTENSITY_COUNTS = {
     "off": 0,
-    "low": 24,
-    "medium": 52,
-    "high": 85,
+    "low": 14,
+    "medium": 26,
+    "high": 42,
 }
 
 _PALETTE = (
-    QColor(255, 23, 68),   # Crimson Red #FF1744
-    QColor(255, 23, 68),
-    QColor(0, 217, 255),   # Electric Cyan #00D9FF
-    QColor(0, 217, 255),
-    QColor(213, 0, 249),   # Neon Magenta #D500F9
+    QColor(124, 255, 0),   # Toxic Lime #7CFF00
+    QColor(101, 232, 0),   # Lime Green #65E800
+    QColor(124, 255, 0),
+    QColor(148, 163, 184), # Titanium Silver
+    QColor(56, 189, 248),  # Subtle Ice Cyan
 )
 
 
@@ -55,14 +55,14 @@ class ParticleOverlay(QWidget):
         self._ambient_phase = 0.0
         self._particles: list[_Particle] = []
         self._timer = QTimer(self)
-        self._timer.setInterval(16 if self._intensity == "high" else 22)
+        self._timer.setInterval(33 if self._intensity == "high" else 45)
         self._timer.timeout.connect(self._step)
         self._sync_timer()
 
     def set_motion_config(self, intensity: str, reduced_motion: bool) -> None:
         self._intensity = intensity if intensity in INTENSITY_COUNTS else "medium"
         self._reduced_motion = bool(reduced_motion)
-        self._timer.setInterval(33 if self._intensity == "low" else (16 if self._intensity == "high" else 22))
+        self._timer.setInterval(55 if self._intensity == "low" else (33 if self._intensity == "high" else 45))
         self._rebuild_particles()
         self._sync_timer()
         self.update()
@@ -117,15 +117,15 @@ class ParticleOverlay(QWidget):
         dx = math.sin(self._ambient_phase) * 46.0
         dy = math.cos(self._ambient_phase * 0.7) * 24.0
         g1 = QRadialGradient(QPointF(w * 0.14 + dx, h * 0.22 + dy), max(w, h) * 0.45)
-        g1.setColorAt(0.0, QColor(255, 23, 68, 46))
-        g1.setColorAt(0.5, QColor(213, 0, 249, 22))
-        g1.setColorAt(1.0, QColor(7, 7, 11, 0))
+        g1.setColorAt(0.0, QColor(124, 255, 0, 24))
+        g1.setColorAt(0.5, QColor(101, 232, 0, 10))
+        g1.setColorAt(1.0, QColor(10, 11, 13, 0))
         painter.fillRect(self.rect(), g1)
 
         g2 = QRadialGradient(QPointF(w * 0.85 - dx, h * 0.75 - dy), max(w, h) * 0.42)
-        g2.setColorAt(0.0, QColor(0, 217, 255, 36))
-        g2.setColorAt(0.55, QColor(213, 0, 249, 14))
-        g2.setColorAt(1.0, QColor(7, 7, 11, 0))
+        g2.setColorAt(0.0, QColor(124, 255, 0, 18))
+        g2.setColorAt(0.55, QColor(42, 46, 53, 12))
+        g2.setColorAt(1.0, QColor(10, 11, 13, 0))
         painter.fillRect(self.rect(), g2)
 
         if self._reduced_motion:
@@ -137,11 +137,8 @@ class ParticleOverlay(QWidget):
             a = max(18, min(240, int(p.alpha * pulse)))
             col = QColor(p.color.red(), p.color.green(), p.color.blue(), a)
             if p.spark:
-                halo = QRadialGradient(QPointF(p.x, p.y), p.r * 3.4)
-                halo.setColorAt(0.0, QColor(p.color.red(), p.color.green(), p.color.blue(), int(a * 0.55)))
-                halo.setColorAt(1.0, QColor(p.color.red(), p.color.green(), p.color.blue(), 0))
-                painter.setBrush(halo)
-                painter.drawEllipse(QPointF(p.x, p.y), p.r * 3.4, p.r * 3.4)
+                painter.setBrush(QColor(p.color.red(), p.color.green(), p.color.blue(), int(a * 0.22)))
+                painter.drawEllipse(QPointF(p.x, p.y), p.r * 2.6, p.r * 2.6)
             painter.setBrush(col)
             painter.drawEllipse(QPointF(p.x, p.y), p.r, p.r)
         painter.end()

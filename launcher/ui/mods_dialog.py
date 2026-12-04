@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -32,6 +35,8 @@ class ModsPanel(QWidget):
         self.mc_dir = mc_dir
         self._updating = False
         self._mods_cache: list[dict] = []
+        self._target_mc_version: str = ""
+        self._target_loader: str = ""
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -70,6 +75,41 @@ class ModsPanel(QWidget):
         self.compare_sync_button.clicked.connect(self.compare_manifest)
         self.refresh()
 
+    def set_target_context(self, mc_version: str, loader: str) -> None:
+        self._target_mc_version = (mc_version or "").strip()
+        self._target_loader = (loader or "").strip()
+        self._apply_filter()
+
+    @staticmethod
+    def _inspect_mod_compat(path: Path, target_ver: str, target_loader: str) -> tuple[str, str]:
+        """Return (badge_text, warning_reason_or_empty)."""
+        mod_loader = ""
+        mc_req = ""
+        try:
+            with zipfile.ZipFile(path, "r") as zf:
+                names = set(zf.namelist())
+                if "fabric.mod.json" in names:
+                    mod_loader = "Fabric"
+                    data = json.loads(zf.read("fabric.mod.json").decode("utf-8", errors="replace"))
+                    dep = (data.get("depends") or {}).get("minecraft")
+                    if isinstance(dep, list):
+                        mc_req = " ".join(str(x) for x in dep)
+                    elif dep:
+                        mc_req = str(dep)
+                elif "META-INF/mods.toml" in names or "META-INF/neoforge.mods.toml" in names:
+                    mod_loader = "Forge"
+        except Exception:  # noqa: BLE001
+            return "Compatible", ""
+
+        if target_loader and target_loader != "Vanilla" and mod_loader and mod_loader.lower() != target_loader.lower():
+            return "Loader Mismatch", f"Built for {mod_loader}, current loader is {target_loader}."
+        if target_ver and mc_req and not re.search(re.escape(target_ver), mc_req):
+            # Also allow major.minor prefix match (e.g. 1.21 matches 1.21.x or ~1.21)
+            major_minor = ".".join(target_ver.split(".")[:2])
+            if major_minor not in mc_req and "*" not in mc_req:
+                return "Version Mismatch", f"Requires MC {mc_req}, current version is {target_ver}."
+        return "Compatible", ""
+
     def refresh(self) -> None:
         self._mods_cache = list_mods(self.mc_dir)
         self._apply_filter()
@@ -80,12 +120,25 @@ class ModsPanel(QWidget):
         self._updating = True
         self.list_widget.clear()
         for mod in mods:
-            item = QListWidgetItem(f"{mod['name']}  ({mod['size'] / 1024 / 1024:.1f} MB)")
+            badge, reason = self._inspect_mod_compat(
+                Path(mod["path"]), self._target_mc_version, self._target_loader
+            )
+            item = QListWidgetItem(
+                f"{mod['name']}  ({mod['size'] / 1024 / 1024:.1f} MB)   [{badge}]"
+            )
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(
                 Qt.CheckState.Checked if mod["enabled"] else Qt.CheckState.Unchecked
             )
             item.setData(Qt.ItemDataRole.UserRole, str(mod["path"]))
+            item.setData(Qt.ItemDataRole.UserRole + 1, badge)
+            item.setData(Qt.ItemDataRole.UserRole + 2, reason)
+            if badge == "Compatible":
+                item.setForeground(QColor("#E2E8F0"))
+                item.setToolTip("Compatible with current profile")
+            else:
+                item.setForeground(QColor("#FF6B74"))
+                item.setToolTip(f"{badge}: {reason}")
             self.list_widget.addItem(item)
         self._updating = False
         enabled = sum(1 for mod in self._mods_cache if mod["enabled"])
@@ -98,7 +151,15 @@ class ModsPanel(QWidget):
         if self._updating:
             return
         path = Path(str(item.data(Qt.ItemDataRole.UserRole)))
+        badge = str(item.data(Qt.ItemDataRole.UserRole + 1) or "Compatible")
+        reason = str(item.data(Qt.ItemDataRole.UserRole + 2) or "")
         wanted = item.checkState() == Qt.CheckState.Checked
+        if wanted and badge != "Compatible":
+            self._updating = True
+            item.setCheckState(Qt.CheckState.Unchecked)
+            self._updating = False
+            self.status.setText(f"Blocked {path.name}: {badge} — {reason}")
+            return
         try:
             current = list_mods(self.mc_dir)
             is_enabled = next(

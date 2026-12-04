@@ -163,6 +163,13 @@ class MainWindow(QMainWindow):
         self._install_global_hotkey()
         self._sync_vc_ui()
         self.setWindowTitle("Mavix — Minecraft Java Launcher")
+        self.setWindowFlags(
+            Qt.WindowType.Window
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowSystemMenuHint
+            | Qt.WindowType.WindowMinMaxButtonsHint
+        )
+        self._drag_pos = None
         icon_file = bundle_asset("assets/icon.ico")
         if not icon_file.is_file():
             icon_file = bundle_asset("static/brand/m_shield_logo.png")
@@ -211,8 +218,52 @@ class MainWindow(QMainWindow):
         self.particles.lower()
 
         root = QVBoxLayout(central)
-        root.setContentsMargins(14, 10, 14, 10)
-        root.setSpacing(10)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        # ---------------- Custom Frameless Dark Titlebar ----------------
+        self.titlebar = QFrame()
+        self.titlebar.setObjectName("customTitlebar")
+        self.titlebar.setFixedHeight(36)
+        tb_layout = QHBoxLayout(self.titlebar)
+        tb_layout.setContentsMargins(12, 0, 8, 0)
+        tb_layout.setSpacing(8)
+        tb_layout.addWidget(CrestWidget(self, size=24))
+        tb_title = QLabel("<span style='color:#7CFF00;'>MA</span><span style='color:#E2E8F0;'>VIX</span>")
+        tb_title.setStyleSheet("font-size: 16px; font-weight: 900; letter-spacing: 1.5px; background: transparent;")
+        tb_sub = QLabel("Minecraft Java Launcher")
+        tb_sub.setObjectName("titlebarText")
+        tb_layout.addWidget(tb_title)
+        tb_layout.addWidget(tb_sub)
+        tb_layout.addStretch(1)
+
+        min_btn = QPushButton("—")
+        min_btn.setObjectName("titleBtn")
+        min_btn.setToolTip("Minimize")
+        min_btn.clicked.connect(self.showMinimized)
+        self._max_btn = QPushButton("□")
+        self._max_btn.setObjectName("titleBtn")
+        self._max_btn.setToolTip("Maximize / Restore")
+        self._max_btn.clicked.connect(self._toggle_maximize)
+        close_btn = QPushButton("✕")
+        close_btn.setObjectName("titleCloseBtn")
+        close_btn.setToolTip("Close")
+        close_btn.clicked.connect(self.close)
+        tb_layout.addWidget(min_btn)
+        tb_layout.addWidget(self._max_btn)
+        tb_layout.addWidget(close_btn)
+
+        self.titlebar.mousePressEvent = self._tb_mouse_press
+        self.titlebar.mouseMoveEvent = self._tb_mouse_move
+        self.titlebar.mouseDoubleClickEvent = lambda _e: self._toggle_maximize()
+        root.addWidget(self.titlebar)
+
+        body_shell = QWidget()
+        shell_layout = QVBoxLayout(body_shell)
+        shell_layout.setContentsMargins(14, 8, 14, 10)
+        shell_layout.setSpacing(8)
+        root.addWidget(body_shell, 1)
+        root = shell_layout
 
         # ---------------- Top Header ----------------
         header_frame = QFrame()
@@ -233,12 +284,12 @@ class MainWindow(QMainWindow):
         header.addWidget(mark)
         header.addLayout(title_box)
 
-        header.addSpacing(14)
+        header.addSpacing(10)
         self.global_search = QLineEdit()
         self.global_search.setObjectName("globalSearch")
-        self.global_search.setPlaceholderText("Search anything... (Mods, Versions, Settings)")
-        self.global_search.setMinimumWidth(220)
-        self.global_search.setMaximumWidth(360)
+        self.global_search.setPlaceholderText("Search mods, versions, settings...")
+        self.global_search.setMinimumWidth(160)
+        self.global_search.setMaximumWidth(320)
         self.global_search.returnPressed.connect(self._on_global_search)
         header.addWidget(self.global_search, 1)
 
@@ -276,6 +327,9 @@ class MainWindow(QMainWindow):
         self.mcv_pill = QLabel("● MCV: Idle")
         self.mcv_pill.setObjectName("mcvPill")
         self.mcv_pill.setProperty("connected", "false")
+        self.mcv_pill.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mcv_pill.setToolTip("Click to open Voice Status Popover")
+        self.mcv_pill.mousePressEvent = lambda _e: self._toggle_mcv_popover()
         header.addWidget(self.mcv_pill)
         self.offline_badge = QLabel("● OFFLINE")
         self.offline_badge.setObjectName("offlineBadge")
@@ -302,57 +356,56 @@ class MainWindow(QMainWindow):
 
         root.addWidget(header_frame)
 
-        # ---------------- Sidebar ----------------
+        # ---------------- Sidebar (64px Toxic Lime Icon Rail) ----------------
         nav_rail = QFrame()
         nav_rail.setObjectName("navRail")
-        nav_rail.setFixedWidth(188)
+        nav_rail.setFixedWidth(64)
         rail_layout = QVBoxLayout(nav_rail)
-        rail_layout.setContentsMargins(10, 12, 10, 12)
-        rail_layout.setSpacing(6)
+        rail_layout.setContentsMargins(8, 10, 8, 10)
+        rail_layout.setSpacing(8)
 
+        self._nav_icon_names: dict[str, str] = {}
         self.nav_buttons: dict[str, QPushButton] = {}
         for key, label, ico_name in (
             ("home", "Home", "home"),
-            ("play", "Play", "play"),
+            ("play", "Play & Versions", "play"),
+            ("mods", "Mods & Packages", "mods"),
             ("voice", "Voice (VC)", "voice"),
-            ("mods", "Mods", "mods"),
             ("skins", "Skins", "skins"),
             ("backups", "Backups", "backups"),
             ("settings", "Settings", "settings"),
         ):
-            button = QPushButton(f"  {label}")
-            button.setIcon(svg_icon(ico_name, "#FFFFFF" if key == "home" else "#94A3B8", 16))
-            button.setIconSize(QSize(16, 16))
+            button = QPushButton("")
+            button.setFixedSize(46, 42)
+            button.setToolTip(label)
+            button.setIcon(svg_icon(ico_name, "#0A0B0D" if key == "home" else "#94A3B8", 19))
+            button.setIconSize(QSize(19, 19))
             button.setObjectName("navTab")
             button.setCheckable(True)
             button.setAutoExclusive(True)
             button.clicked.connect(lambda _checked, tab=key: self.switch_tab(tab))
-            install_button_motion(button, accent="crimson")
-            rail_layout.addWidget(button)
+            install_button_motion(button, accent="lime")
+            rail_layout.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
             self.nav_buttons[key] = button
+            self._nav_icon_names[key] = ico_name
         self.nav_buttons["home"].setChecked(True)
         rail_layout.addStretch(1)
 
-        discord_card = QFrame()
-        discord_card.setObjectName("discordPromo")
-        dl = QVBoxLayout(discord_card)
-        dl.setContentsMargins(10, 10, 10, 10)
-        dl.setSpacing(4)
-        dt = QLabel("Join Our Discord")
-        dt.setStyleSheet("color: #FFFFFF; font-weight: 800; font-size: 12px; border: none;")
-        ds = QLabel("Let's grow together!")
-        ds.setStyleSheet("color: #C7D2FE; font-size: 10px; border: none;")
-        dbtn = QPushButton("Open Community")
-        dbtn.setIcon(svg_icon("discord", "#FFFFFF", 13))
-        dbtn.setStyleSheet(
-            "QPushButton { background: rgba(88, 101, 242, 0.55); border: 1px solid #818CF8; "
-            "border-radius: 7px; padding: 5px 8px; font-size: 11px; color: #FFFFFF; }"
-        )
-        dbtn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://discord.gg/")))
-        dl.addWidget(dt)
-        dl.addWidget(ds)
-        dl.addWidget(dbtn)
-        rail_layout.addWidget(discord_card)
+        help_btn = QPushButton("?")
+        help_btn.setFixedSize(42, 36)
+        help_btn.setObjectName("navTab")
+        help_btn.setToolTip("In-Game HUD Menu & Help (F9)")
+        help_btn.clicked.connect(self.toggle_esc_hud)
+        rail_layout.addWidget(help_btn, 0, Qt.AlignmentFlag.AlignHCenter)
+
+        acct_rail_btn = QPushButton("")
+        acct_rail_btn.setFixedSize(42, 36)
+        acct_rail_btn.setObjectName("navTab")
+        acct_rail_btn.setIcon(svg_icon("skins", "#94A3B8", 17))
+        acct_rail_btn.setIconSize(QSize(17, 17))
+        acct_rail_btn.setToolTip("Account / Sign Out")
+        acct_rail_btn.clicked.connect(self.open_account_modal)
+        rail_layout.addWidget(acct_rail_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
         # ---------------- Main Viewport Stack ----------------
         self.stack = QStackedWidget()
@@ -378,11 +431,7 @@ class MainWindow(QMainWindow):
         bottom.setContentsMargins(14, 8, 14, 8)
         bottom.setSpacing(12)
 
-        grass_lbl = QLabel()
-        grass_pm = QPixmap(str(bundle_asset("static/brand/grass_block.png")))
-        if not grass_pm.isNull():
-            grass_lbl.setPixmap(grass_pm.scaled(26, 26, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        bottom.addWidget(grass_lbl)
+        bottom.addWidget(CrestWidget(self, size=26))
 
         mid_col = QVBoxLayout()
         mid_col.setSpacing(5)
@@ -418,12 +467,14 @@ class MainWindow(QMainWindow):
         self.open_folder_bar_btn.setObjectName("iconButton")
         self.open_folder_bar_btn.setIcon(svg_icon("folder", "#00D9FF", 14))
         self.open_folder_bar_btn.clicked.connect(self.open_folder)
+        install_button_motion(self.open_folder_bar_btn, "cyan")
         bottom.addWidget(self.open_folder_bar_btn)
 
         self.console_button = QPushButton("Console")
         self.console_button.setObjectName("iconButton")
         self.console_button.setIcon(svg_icon("terminal", "#CBD5E1", 14))
         self.console_button.clicked.connect(self.toggle_console)
+        install_button_motion(self.console_button, "crimson")
         bottom.addWidget(self.console_button)
         root.addWidget(bottom_dock)
 
@@ -801,11 +852,15 @@ class MainWindow(QMainWindow):
 
     def _home_page(self) -> QWidget:
         page = QWidget()
-        root = QVBoxLayout(page)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(10)
+        outer = QHBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(12)
 
-        # -------- Row 1: Cinematic Hero Banner (with hero_banner.png) --------
+        # ============== CENTER-LEFT COLUMN (68%) ==============
+        left_col = QVBoxLayout()
+        left_col.setSpacing(10)
+
+        # 1. Neon-Lime Hero Banner
         hero_bg = bundle_asset("static/brand/hero_banner.png")
         cape_logo = bundle_asset("static/brand/m_shield_logo.png")
         self.hero_frame = HeroBannerFrame(
@@ -814,142 +869,131 @@ class MainWindow(QMainWindow):
             self,
         )
         hero_frame = self.hero_frame
-        hero_frame.setMinimumHeight(218)
-        hero_frame.setMaximumHeight(242)
-        hl = QVBoxLayout(hero_frame)
-        hl.setContentsMargins(24, 18, 24, 16)
-        hl.setSpacing(4)
+        hero_frame.setFixedHeight(146)
+        hl = QHBoxLayout(hero_frame)
+        hl.setContentsMargins(22, 16, 22, 16)
+        hl.setSpacing(12)
 
-        wb = QLabel("WELCOME BACK,")
-        wb.setStyleSheet("color: #FDA4AF; font-size: 12px; font-weight: 800; letter-spacing: 1.8px;")
-        self.home_welcome_name = QLabel("Player!")
-        self.home_welcome_name.setStyleSheet("color: #FFFFFF; font-size: 30px; font-weight: 900;")
-        sub = QLabel("Ready to conquer new worlds?")
-        sub.setStyleSheet("color: #CBD5E1; font-size: 12px; font-weight: 600;")
-        hl.addWidget(wb)
-        hl.addWidget(self.home_welcome_name)
-        hl.addWidget(sub)
-        hl.addSpacing(10)
+        h_left = QVBoxLayout()
+        h_left.setSpacing(2)
+        h_brand = QLabel("MINECRAFT")
+        h_brand.setStyleSheet("color: #FFFFFF; font-size: 26px; font-weight: 900; letter-spacing: 1.5px;")
+        h_sub = QLabel("JAVA EDITION")
+        h_sub.setStyleSheet("color: #CBD5E1; font-size: 12px; font-weight: 800; letter-spacing: 2.2px;")
+        h_left.addStretch(1)
+        h_left.addWidget(h_brand)
+        h_left.addWidget(h_sub)
+        h_left.addStretch(1)
+        hl.addLayout(h_left)
         hl.addStretch(1)
 
-        stat_row = QHBoxLayout()
-        stat_row.setSpacing(10)
-        self.home_stat_mods = QLabel("Mods Installed\n0")
-        self.home_stat_profile = QLabel("Active Profile\nDefault")
-        self.home_stat_mcv = QLabel("MCV Sync\nIdle")
-        for chip in (self.home_stat_mods, self.home_stat_profile, self.home_stat_mcv):
+        h_right = QVBoxLayout()
+        h_right.setSpacing(5)
+        h_right.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        ready_lbl = QLabel("READY TO PLAY")
+        ready_lbl.setStyleSheet("color: #FFFFFF; font-size: 20px; font-weight: 900; letter-spacing: 1px;")
+        ready_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
+        h_right.addWidget(ready_lbl)
+
+        chip_row = QHBoxLayout()
+        chip_row.setSpacing(6)
+        self.hero_mc_chip = QLabel("MC —")
+        self.hero_ldr_chip = QLabel("Vanilla")
+        self.hero_java_chip = QLabel("Java Auto")
+        self.home_stat_mods = QLabel("0 Mods")
+        self.home_hero_badge = self.hero_mc_chip
+        self.home_welcome_name = QLabel("Player!")
+        self.home_welcome_name.hide()
+        self.home_stat_profile = QLabel("Default")
+        self.home_stat_mcv = QLabel("MCV: Idle")
+        self.home_stat_profile.hide()
+        self.home_stat_mcv.hide()
+        for chip in (self.hero_mc_chip, self.hero_ldr_chip, self.hero_java_chip, self.home_stat_mods):
             chip.setStyleSheet(
-                "background: rgba(12, 13, 22, 185); border: 1px solid rgba(255, 255, 255, 0.14); "
-                "border-radius: 10px; padding: 6px 14px; color: #F8FAFC; font-size: 11px; font-weight: 800;"
+                "background: rgba(10, 11, 13, 210); border: 1px solid #2A2E35; "
+                "border-radius: 6px; padding: 3px 8px; color: #E2E8F0; font-size: 10px; font-weight: 800;"
             )
-            stat_row.addWidget(chip)
-        stat_row.addStretch(1)
-        hl.addLayout(stat_row)
-        root.addWidget(hero_frame)
-
-        # -------- Row 2: Launch Card | Quick Version | Launcher Status --------
-        row2 = QHBoxLayout()
-        row2.setSpacing(10)
-
-        launch_card = LaunchGlowCard(self)
-        ll = QHBoxLayout(launch_card)
-        ll.setContentsMargins(16, 14, 16, 14)
-        ll.setSpacing(14)
-        g_lbl = QLabel()
-        g_pm = QPixmap(str(bundle_asset("static/brand/grass_block.png")))
-        if not g_pm.isNull():
-            g_lbl.setPixmap(g_pm.scaled(56, 56, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        ll.addWidget(g_lbl)
-        lcol = QVBoxLayout()
-        lcol.setSpacing(4)
-        lt = QLabel("LAUNCH MINECRAFT")
-        lt.setStyleSheet("color: #FFFFFF; font-size: 17px; font-weight: 900; letter-spacing: 0.7px;")
-        self.home_launch_sub = QLabel("Version: —  •  Vanilla")
-        self.home_launch_sub.setStyleSheet("color: #FECDD3; font-size: 11px; font-weight: 700;")
-        lcol.addWidget(lt)
-        lcol.addWidget(self.home_launch_sub)
-        ll.addLayout(lcol, 1)
-        self.home_launch_btn = QPushButton()
-        self.home_launch_btn.setIcon(svg_icon("chevron-right", "#FFFFFF", 20))
-        self.home_launch_btn.setFixedSize(42, 42)
-        self.home_launch_btn.setStyleSheet(
-            "QPushButton { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #FF1744, stop:1 #D500F9); "
-            "border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 21px; }"
-            "QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #FF4066, stop:1 #E040FB); }"
+            chip_row.addWidget(chip)
+        self.hero_mc_chip.setStyleSheet(
+            "background: rgba(124, 255, 0, 0.16); border: 1px solid #7CFF00; "
+            "border-radius: 6px; padding: 3px 9px; color: #7CFF00; font-size: 10px; font-weight: 900;"
         )
-        self.home_launch_btn.setToolTip("Launch Minecraft")
-        self.home_launch_btn.clicked.connect(self.play)
-        ll.addWidget(self.home_launch_btn)
-        row2.addWidget(launch_card, 4)
+        h_right.addLayout(chip_row)
+        hl.addLayout(h_right)
+        hl.addSpacing(38)
+        left_col.addWidget(hero_frame)
 
-        qv_card = CyberGlassCard("magenta", self)
-        ql = QVBoxLayout(qv_card)
-        ql.setContentsMargins(12, 10, 12, 10)
-        ql.setSpacing(6)
-        qh = QHBoxLayout()
-        qt = QLabel("Quick Version")
-        qt.setObjectName("sectionTitle")
-        qm = QPushButton("Manage")
-        qm.setStyleSheet("padding: 3px 8px; font-size: 10px;")
-        qm.clicked.connect(lambda: self.switch_tab("play"))
-        qh.addWidget(qt)
-        qh.addStretch(1)
-        qh.addWidget(qm)
-        ql.addLayout(qh)
-        self.home_version_lbl = QLabel("Minecraft —")
-        self.home_version_lbl.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 800;")
-        ql.addWidget(self.home_version_lbl)
-        q_loaders = QHBoxLayout()
-        q_loaders.setSpacing(4)
-        for ldr in LOADERS:
-            lb = QPushButton(ldr)
-            lb.setStyleSheet("padding: 3px 7px; font-size: 10px;")
-            lb.clicked.connect(lambda _c, l=ldr: self._select_loader_pill(l))
-            q_loaders.addWidget(lb)
-        ql.addLayout(q_loaders)
-        row2.addWidget(qv_card, 3)
+        # 2. DIRECT SERVER JOIN Header + 3 Side-by-Side Server Cards
+        srv_hdr = QHBoxLayout()
+        srv_title = QLabel("DIRECT SERVER JOIN")
+        srv_title.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 900; letter-spacing: 1px;")
+        srv_hdr.addWidget(srv_title)
+        srv_hdr.addStretch(1)
+        srv_ver_pill = QPushButton("Modpack / Version  ▾")
+        srv_ver_pill.setStyleSheet(
+            "QPushButton { background: #121418; border: 1px solid #2A2E35; border-radius: 7px; "
+            "padding: 4px 12px; color: #CBD5E1; font-size: 11px; font-weight: 700; }"
+            "QPushButton:hover { border: 1px solid #7CFF00; color: #FFFFFF; }"
+        )
+        srv_ver_pill.clicked.connect(lambda: self.switch_tab("play"))
+        srv_hdr.addWidget(srv_ver_pill)
+        left_col.addLayout(srv_hdr)
 
-        st_card = CyberGlassCard("cyan", self)
-        sl = QVBoxLayout(st_card)
-        sl.setContentsMargins(12, 10, 12, 10)
-        sl.setSpacing(5)
-        sh = QHBoxLayout()
-        st_t = QLabel("Launcher Status")
-        st_t.setObjectName("sectionTitle")
-        self.home_sys_badge = QLabel("● Ready")
-        self.home_sys_badge.setStyleSheet("color: #00D9FF; font-size: 10px; font-weight: 800;")
-        sh.addWidget(st_t)
-        sh.addStretch(1)
-        sh.addWidget(self.home_sys_badge)
-        sl.addLayout(sh)
-        self.home_mc_st = QLabel("Minecraft: —")
-        self.home_ldr_st = QLabel("Loader: Vanilla")
-        self.home_java_st = QLabel("Java: Ready")
-        for lbl in (self.home_mc_st, self.home_ldr_st, self.home_java_st):
-            lbl.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 600;")
-            sl.addWidget(lbl)
-        sl.addWidget(PulseWidget(self, height=28))
-        row2.addWidget(st_card, 3)
-
-        root.addLayout(row2)
-
-        # -------- Row 3: Latest News | Your Profile | Quick Actions --------
-        row3 = QHBoxLayout()
-        row3.setSpacing(10)
-
-        news_card = CyberGlassCard("crimson", self)
-        nl = QVBoxLayout(news_card)
-        nl.setContentsMargins(12, 10, 12, 10)
-        nl.setSpacing(6)
-        nh = QHBoxLayout()
-        nt = QLabel("Latest News")
-        nt.setObjectName("sectionTitle")
-        self._news_items = [
-            ("Official", "Minecraft 26.3 Fabric Ready!", "13 verified mods & smooth animations configured for 26.3.", "MAVIX"),
-            ("MCVoice", "Two-Way Voice Sync (28540)", "Use Voice (VC) tab & F8 hotkey for instant squad mute.", "MCV Hub"),
-            ("Mavix", "Cyberpunk Command Center", "Particle effects, profiles, skins & ZIP backups enabled.", "Release v1.0"),
+        self._server_dots: dict[str, QLabel] = {}
+        srv_row = QHBoxLayout()
+        srv_row.setSpacing(10)
+        servers = [
+            ("OPBLOCKS", "hub.opblocks.com", "Skyblock & Prison"),
+            ("COBBLEGALAXY", "hub.cobblegalaxy.com", "Cobblemon Network"),
+            ("COBBLEMON.GG", "hub.cobblemon.gg", "Official Cobblemon"),
         ]
-        self._news_idx = 0
+        for s_title, host, s_desc in servers:
+            scard = CyberGlassCard("lime", self)
+            sl = QVBoxLayout(scard)
+            sl.setContentsMargins(12, 10, 12, 10)
+            sl.setSpacing(6)
+            sh = QHBoxLayout()
+            st = QLabel(s_title)
+            st.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 900; letter-spacing: 0.5px;")
+            dot = QLabel("●")
+            dot.setStyleSheet("color: #64748B; font-size: 11px;")
+            self._server_dots[host] = dot
+            sh.addWidget(st)
+            sh.addStretch(1)
+            sh.addWidget(dot)
+            sl.addLayout(sh)
+
+            sub_lbl = QLabel(f"{s_desc} • {host}")
+            sub_lbl.setStyleSheet("color: #94A3B8; font-size: 10px; font-weight: 600;")
+            sl.addWidget(sub_lbl)
+
+            s_act = QHBoxLayout()
+            s_act.setSpacing(6)
+            cp_b = QPushButton("Copy")
+            cp_b.setStyleSheet("padding: 4px 8px; font-size: 10px;")
+            cp_b.clicked.connect(lambda _c, h=host: self._copy_server_ip(h))
+            qj_b = QPushButton("QUICK JOIN")
+            qj_b.setObjectName("quickJoinBtn")
+            qj_b.clicked.connect(lambda _c, h=host: self._join_server(h))
+            s_act.addWidget(cp_b)
+            s_act.addStretch(1)
+            s_act.addWidget(qj_b)
+            sl.addLayout(s_act)
+            install_card_motion(scard, "lime")
+            srv_row.addWidget(scard, 1)
+        left_col.addLayout(srv_row)
+
+        # 3. Bottom Section: NEWS & UPDATES / PATCH NOTES Tabs + Horizontal Cards
+        news_hdr = QHBoxLayout()
+        nt = QLabel("NEWS & UPDATES")
+        nt.setStyleSheet("color: #FFFFFF; font-size: 12px; font-weight: 900; letter-spacing: 1px; border-bottom: 2px solid #7CFF00; padding-bottom: 2px;")
+        pt_tab = QPushButton("PATCH NOTES")
+        pt_tab.setStyleSheet("background: transparent; border: none; color: #94A3B8; font-size: 12px; font-weight: 800;")
+        pt_tab.clicked.connect(lambda: self._cycle_news(1))
+        news_hdr.addWidget(nt)
+        news_hdr.addSpacing(12)
+        news_hdr.addWidget(pt_tab)
+        news_hdr.addStretch(1)
         prev_n = QPushButton()
         prev_n.setIcon(svg_icon("chevron-left", "#CBD5E1", 12))
         prev_n.setFixedSize(22, 22)
@@ -958,67 +1002,129 @@ class MainWindow(QMainWindow):
         next_n.setIcon(svg_icon("chevron-right", "#CBD5E1", 12))
         next_n.setFixedSize(22, 22)
         next_n.clicked.connect(lambda: self._cycle_news(1))
-        nh.addWidget(nt)
-        nh.addStretch(1)
-        nh.addWidget(prev_n)
-        nh.addWidget(next_n)
-        nl.addLayout(nh)
+        news_hdr.addWidget(prev_n)
+        news_hdr.addWidget(next_n)
+        left_col.addLayout(news_hdr)
 
-        nb_row = QHBoxLayout()
-        nb_row.setSpacing(12)
+        self._news_items = [
+            ("Official", "Minecraft 26.3 Fabric Ready!", "13 verified mods & smooth animations configured.", "MAVIX"),
+            ("MCVoice", "Two-Way Voice Sync (28540)", "Use Voice (VC) tab & F8 hotkey for instant squad mute.", "MCV Hub"),
+            ("Mavix", "Toxic Lime Esports HUD", "Custom frameless window, quick-join servers & F9 HUD Menu.", "Release v1.0"),
+        ]
+        self._news_idx = 0
+
+        bot_cards = QHBoxLayout()
+        bot_cards.setSpacing(10)
+
+        news_card = CyberGlassCard("lime", self)
+        nl = QHBoxLayout(news_card)
+        nl.setContentsMargins(10, 10, 12, 10)
+        nl.setSpacing(12)
         news_img = QLabel()
-        news_img.setFixedSize(148, 86)
-        news_img.setStyleSheet("background: transparent;")
+        news_img.setFixedSize(164, 92)
         npix = QPixmap(str(bundle_asset("static/brand/news_banner.png")))
         if not npix.isNull():
             from PyQt6.QtGui import QPainter, QPainterPath
 
-            scaled = npix.scaled(148, 86, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
-            rounded = QPixmap(148, 86)
+            scaled = npix.scaled(164, 92, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+            rounded = QPixmap(164, 92)
             rounded.fill(Qt.GlobalColor.transparent)
             p = QPainter(rounded)
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             clip = QPainterPath()
-            clip.addRoundedRect(0.0, 0.0, 148.0, 86.0, 10.0, 10.0)
+            clip.addRoundedRect(0.0, 0.0, 164.0, 92.0, 8.0, 8.0)
             p.setClipPath(clip)
             p.drawPixmap(0, 0, scaled)
             p.end()
             news_img.setPixmap(rounded)
-        nb_row.addWidget(news_img)
+        nl.addWidget(news_img)
         ncol = QVBoxLayout()
-        ncol.setSpacing(3)
+        ncol.setSpacing(4)
         self.news_tag_lbl = QLabel("Official")
-        self.news_tag_lbl.setStyleSheet("color: #FF4D6D; font-size: 10px; font-weight: 800;")
+        self.news_tag_lbl.setStyleSheet("color: #7CFF00; font-size: 10px; font-weight: 800;")
         self.news_title_lbl = QLabel(self._news_items[0][1])
-        self.news_title_lbl.setStyleSheet("color: #FFFFFF; font-size: 12px; font-weight: 800;")
+        self.news_title_lbl.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 900;")
         self.news_title_lbl.setWordWrap(True)
         self.news_desc_lbl = QLabel(self._news_items[0][2])
-        self.news_desc_lbl.setStyleSheet("color: #94A3B8; font-size: 10px;")
+        self.news_desc_lbl.setStyleSheet("color: #94A3B8; font-size: 11px;")
         self.news_desc_lbl.setWordWrap(True)
         ncol.addWidget(self.news_tag_lbl)
         ncol.addWidget(self.news_title_lbl)
         ncol.addWidget(self.news_desc_lbl)
         ncol.addStretch(1)
-        nb_row.addLayout(ncol, 1)
-        nl.addLayout(nb_row, 1)
-        row3.addWidget(news_card, 4)
+        nl.addLayout(ncol, 1)
+        install_card_motion(news_card, "lime")
+        bot_cards.addWidget(news_card, 6)
 
-        prof_card = CyberGlassCard("cyan", self)
+        # Secondary Patch/Server Quick Card (org.mc-complex.com + HUD Menu)
+        patch_card = CyberGlassCard("lime", self)
+        pl2 = QVBoxLayout(patch_card)
+        pl2.setContentsMargins(12, 10, 12, 10)
+        pl2.setSpacing(6)
+        pt2 = QLabel("MC-COMPLEX  •  HUD MENU")
+        pt2.setStyleSheet("color: #7CFF00; font-size: 10px; font-weight: 900; letter-spacing: 0.8px;")
+        pl2.addWidget(pt2)
+        mcx_row = QHBoxLayout()
+        dot_mcx = QLabel("●")
+        dot_mcx.setStyleSheet("color: #64748B; font-size: 10px;")
+        self._server_dots["org.mc-complex.com"] = dot_mcx
+        mcx_lbl = QLabel("org.mc-complex.com")
+        mcx_lbl.setStyleSheet("color: #E2E8F0; font-size: 11px; font-weight: 700;")
+        mcx_btn = QPushButton("QUICK JOIN")
+        mcx_btn.setObjectName("quickJoinBtn")
+        mcx_btn.clicked.connect(lambda: self._join_server("org.mc-complex.com"))
+        mcx_row.addWidget(dot_mcx)
+        mcx_row.addWidget(mcx_lbl, 1)
+        mcx_row.addWidget(mcx_btn)
+        pl2.addLayout(mcx_row)
+        qa_mini = QHBoxLayout()
+        qa_mini.setSpacing(6)
+        b_mods = QPushButton("Mods")
+        b_mods.clicked.connect(lambda: self.switch_tab("mods"))
+        b_vc = QPushButton("Voice")
+        b_vc.clicked.connect(lambda: self.switch_tab("voice"))
+        b_hud = QPushButton("HUD (F9)")
+        b_hud.clicked.connect(self.toggle_esc_hud)
+        qa_mini.addWidget(b_mods)
+        qa_mini.addWidget(b_vc)
+        qa_mini.addWidget(b_hud)
+        pl2.addLayout(qa_mini)
+        install_card_motion(patch_card, "lime")
+        bot_cards.addWidget(patch_card, 4)
+
+        left_col.addLayout(bot_cards, 1)
+        outer.addLayout(left_col, 7)
+
+        # ============== RIGHT SIDEBAR COLUMN (32%) ==============
+        right_col = QVBoxLayout()
+        right_col.setSpacing(10)
+
+        # 1. Top Featured Profile & Update Card
+        prof_card = CyberGlassCard("lime", self)
         pl = QVBoxLayout(prof_card)
         pl.setContentsMargins(12, 10, 12, 10)
         pl.setSpacing(8)
-        pt = QLabel("Your Profile")
+        pt = QLabel("NEWS & UPDATES  •  PROFILE")
         pt.setObjectName("sectionTitle")
         pl.addWidget(pt)
         prow = QHBoxLayout()
         prow.setSpacing(10)
-        prow.addWidget(CrestWidget(self, size=44))
+        self.home_skin_head = QPushButton()
+        self.home_skin_head.setFixedSize(40, 40)
+        self.home_skin_head.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.home_skin_head.setToolTip("Click to customize player skin")
+        self.home_skin_head.setStyleSheet(
+            "QPushButton { background: #0A0B0D; border: 1px solid #7CFF00; border-radius: 8px; padding: 0px; }"
+        )
+        self.home_skin_head.clicked.connect(lambda: self.switch_tab("skins"))
+        self._refresh_skin_head()
+        prow.addWidget(self.home_skin_head)
         pinfo = QVBoxLayout()
         pinfo.setSpacing(2)
         self.home_player_lbl = QLabel("Player")
-        self.home_player_lbl.setStyleSheet("color: #FFFFFF; font-size: 14px; font-weight: 800;")
-        self.home_mode_lbl = QLabel("Offline Mode")
-        self.home_mode_lbl.setStyleSheet("color: #00D9FF; font-size: 11px; font-weight: 700;")
+        self.home_player_lbl.setStyleSheet("color: #FFFFFF; font-size: 14px; font-weight: 900;")
+        self.home_mode_lbl = QLabel("Offline Mode • Ready")
+        self.home_mode_lbl.setStyleSheet("color: #7CFF00; font-size: 11px; font-weight: 700;")
         self.home_spec_lbl = QLabel("Minecraft —")
         self.home_spec_lbl.setStyleSheet("color: #94A3B8; font-size: 10px;")
         pinfo.addWidget(self.home_player_lbl)
@@ -1026,6 +1132,7 @@ class MainWindow(QMainWindow):
         pinfo.addWidget(self.home_spec_lbl)
         prow.addLayout(pinfo, 1)
         pl.addLayout(prow)
+
         pstats = QHBoxLayout()
         pstats.setSpacing(6)
         self.prof_mods_box = QLabel("0\nMods")
@@ -1034,49 +1141,109 @@ class MainWindow(QMainWindow):
         for b in (self.prof_mods_box, self.prof_bkp_box, self.prof_prof_box):
             b.setAlignment(Qt.AlignmentFlag.AlignCenter)
             b.setStyleSheet(
-                "background: rgba(10, 11, 18, 210); border: 1px solid rgba(255,255,255,0.10); "
-                "border-radius: 8px; padding: 6px 4px; color: #F8FAFC; font-size: 11px; font-weight: 800;"
+                "background: #0A0B0D; border: 1px solid #2A2E35; "
+                "border-radius: 7px; padding: 5px 6px; color: #F8FAFC; font-size: 10px; font-weight: 800;"
             )
             pstats.addWidget(b)
-        pl.addLayout(pstats, 1)
-        row3.addWidget(prof_card, 3)
+        pl.addLayout(pstats)
+        install_card_motion(prof_card, "lime")
+        right_col.addWidget(prof_card, 1)
 
-        qa_card = CyberGlassCard("cyan", self)
-        qal = QVBoxLayout(qa_card)
-        qal.setContentsMargins(12, 10, 12, 10)
-        qal.setSpacing(6)
-        qat = QLabel("Quick Actions")
-        qat.setObjectName("sectionTitle")
-        qat.setFixedHeight(20)
-        qal.addWidget(qat)
-        qgrid = QGridLayout()
-        qgrid.setSpacing(6)
-        qa_defs = [
-            ("Join Discord", "discord", lambda: QDesktopServices.openUrl(QUrl("https://discord.gg/"))),
-            ("Report Bug", "bug", lambda: QDesktopServices.openUrl(QUrl("https://github.com/"))),
-            ("Open Website", "globe", lambda: QDesktopServices.openUrl(QUrl("https://mcv-ivwu.onrender.com"))),
-            ("Get Support", "support", lambda: QDesktopServices.openUrl(QUrl("https://mcv-ivwu.onrender.com/downloads"))),
-            ("Manage Mods", "mods", lambda: self.switch_tab("mods")),
-            ("Open Folder", "folder", self.open_folder),
-        ]
-        for idx, (label, ico, fn) in enumerate(qa_defs):
-            b = QPushButton(f" {label}")
-            b.setObjectName("quickTileBtn")
-            b.setIcon(svg_icon(ico, "#00D9FF" if idx % 2 == 0 else "#FF4D6D", 14))
-            b.setIconSize(QSize(14, 14))
-            b.clicked.connect(fn)
-            qgrid.addWidget(b, idx // 3, idx % 3)
-        qal.addLayout(qgrid, 1)
-        row3.addWidget(qa_card, 3)
+        # 2. Middle Version / Loader / RAM / Low-Spec Card
+        qv_card = CyberGlassCard("lime", self)
+        ql = QVBoxLayout(qv_card)
+        ql.setContentsMargins(12, 10, 12, 10)
+        ql.setSpacing(7)
+        qh = QHBoxLayout()
+        self.home_version_lbl = QLabel("Modpack / —")
+        self.home_version_lbl.setStyleSheet("color: #FFFFFF; font-size: 12px; font-weight: 800;")
+        qm = QPushButton("Manage")
+        qm.setStyleSheet("padding: 2px 8px; font-size: 10px;")
+        qm.clicked.connect(lambda: self.switch_tab("play"))
+        qh.addWidget(self.home_version_lbl)
+        qh.addStretch(1)
+        qh.addWidget(qm)
+        ql.addLayout(qh)
 
-        root.addLayout(row3, 1)
-        install_card_motion(launch_card, "crimson")
-        install_card_motion(qv_card, "cyan")
-        install_card_motion(st_card, "cyan")
-        install_card_motion(news_card, "crimson")
-        install_card_motion(prof_card, "cyan")
-        install_card_motion(qa_card, "cyan")
-        install_button_motion(self.home_launch_btn, "crimson")
+        q_loaders = QHBoxLayout()
+        q_loaders.setSpacing(6)
+        self.home_loader_pills: dict[str, QPushButton] = {}
+        for ldr in LOADERS:
+            lb = QPushButton(ldr)
+            lb.setObjectName("loaderPill")
+            lb.setCheckable(True)
+            lb.setAutoExclusive(True)
+            lb.setStyleSheet("padding: 4px 10px; font-size: 11px;")
+            lb.clicked.connect(lambda _c, l=ldr: self._select_loader_pill(l))
+            q_loaders.addWidget(lb)
+            self.home_loader_pills[ldr] = lb
+        ql.addLayout(q_loaders)
+
+        perf_row = QHBoxLayout()
+        perf_row.setSpacing(5)
+        self.ram_pills: dict[int, QPushButton] = {}
+        for gb in (2, 4, 6):
+            rp = QPushButton(f"{gb}GB")
+            rp.setObjectName("ramPill")
+            rp.setCheckable(True)
+            rp.setAutoExclusive(True)
+            rp.clicked.connect(lambda _c, v=gb: self.ram_slider.setValue(v))
+            perf_row.addWidget(rp)
+            self.ram_pills[gb] = rp
+        perf_row.addStretch(1)
+        self.home_low_spec_chk = QCheckBox("Low-Spec")
+        self.home_low_spec_chk.setToolTip("Pause background particles for low-end GPUs")
+        self.home_low_spec_chk.setChecked(bool(self.config.get("reduced_motion", False)))
+        self.home_low_spec_chk.toggled.connect(self._toggle_low_spec_from_home)
+        perf_row.addWidget(self.home_low_spec_chk)
+        ql.addLayout(perf_row)
+        install_card_motion(qv_card, "lime")
+        right_col.addWidget(qv_card)
+
+        # 3. Bottom LAUNCH / INSTALLATION % Strip + Large Neon-Lime PLAY Button
+        launch_card = CyberGlassCard("lime", self)
+        lcl = QVBoxLayout(launch_card)
+        lcl.setContentsMargins(12, 10, 12, 12)
+        lcl.setSpacing(7)
+
+        tab_strip = QHBoxLayout()
+        t_launch = QLabel("LAUNCH")
+        t_launch.setStyleSheet("color: #7CFF00; font-size: 11px; font-weight: 900; border-bottom: 2px solid #7CFF00; padding-bottom: 2px;")
+        self.home_sys_badge = QLabel("INSTALLATION 0%")
+        self.home_sys_badge.setStyleSheet("color: #94A3B8; font-size: 11px; font-weight: 800;")
+        tab_strip.addWidget(t_launch)
+        tab_strip.addStretch(1)
+        tab_strip.addWidget(self.home_sys_badge)
+        lcl.addLayout(tab_strip)
+
+        self.home_launch_sub = QLabel("MC —  •  Vanilla  •  Java Auto")
+        self.home_launch_sub.setStyleSheet("color: #CBD5E1; font-size: 10px; font-weight: 600;")
+        self.home_mc_st = QLabel("MC: —")
+        self.home_ldr_st = QLabel("Loader: Vanilla")
+        self.home_java_st = QLabel("Java: Ready")
+        for hidden_lbl in (self.home_mc_st, self.home_ldr_st, self.home_java_st):
+            hidden_lbl.hide()
+        lcl.addWidget(self.home_launch_sub)
+
+        self.home_launch_btn = MavixLaunchButton("PLAY")
+        self.home_launch_btn.setFixedHeight(54)
+        self.home_launch_btn.setToolTip("Launch Minecraft")
+        self.home_launch_btn.clicked.connect(self.play)
+        lcl.addWidget(self.home_launch_btn)
+
+        self.hero_progress = QProgressBar()
+        self.hero_progress.setRange(0, 100)
+        self.hero_progress.setValue(0)
+        self.hero_progress.setTextVisible(False)
+        self.hero_progress.setFixedHeight(6)
+        if hasattr(self, "progress"):
+            self.progress.valueChanged.connect(self.hero_progress.setValue)
+            self.progress.valueChanged.connect(lambda v: self.home_sys_badge.setText(f"INSTALLATION {v}%"))
+        lcl.addWidget(self.hero_progress)
+        right_col.addWidget(launch_card)
+
+        outer.addLayout(right_col, 3)
+        self._ping_favorite_servers()
         return page
 
     def _cycle_news(self, delta: int) -> None:
@@ -1317,6 +1484,10 @@ class MainWindow(QMainWindow):
             self.particles.set_motion_config(intensity, reduced)
         if hasattr(self, "hero_frame"):
             self.hero_frame.sync_motion()
+        if hasattr(self, "home_low_spec_chk") and self.home_low_spec_chk.isChecked() != reduced:
+            self.home_low_spec_chk.blockSignals(True)
+            self.home_low_spec_chk.setChecked(reduced)
+            self.home_low_spec_chk.blockSignals(False)
         self._save_config()
 
     def _on_global_search(self) -> None:
@@ -1347,6 +1518,11 @@ class MainWindow(QMainWindow):
         button = self.nav_buttons.get(key)
         if button is not None:
             button.setChecked(True)
+        if hasattr(self, "_nav_icon_names"):
+            for k, btn in self.nav_buttons.items():
+                ico = self._nav_icon_names.get(k)
+                if ico:
+                    btn.setIcon(svg_icon(ico, "#0A0B0D" if k == key else "#94A3B8", 19))
         if key == "backups":
             self._refresh_backups_list()
         elif key == "skins":
@@ -1376,6 +1552,215 @@ class MainWindow(QMainWindow):
             self.particles.lower()
         if self.console_drawer.isVisible():
             self._position_console()
+        if hasattr(self, "esc_overlay") and self.esc_overlay.isVisible() and central is not None:
+            self.esc_overlay.setGeometry(central.rect())
+
+    def _toggle_maximize(self) -> None:
+        if self.isMaximized():
+            self.showNormal()
+            if hasattr(self, "_max_btn"):
+                self._max_btn.setText("□")
+        else:
+            self.showMaximized()
+            if hasattr(self, "_max_btn"):
+                self._max_btn.setText("❐")
+
+    def _tb_mouse_press(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+
+    def _tb_mouse_move(self, event) -> None:
+        if self._drag_pos is not None and (event.buttons() & Qt.MouseButton.LeftButton) and not self.isMaximized():
+            self.move(event.globalPosition().toPoint() - self._drag_pos)
+
+    def _toggle_low_spec_from_home(self, checked: bool) -> None:
+        if hasattr(self, "reduced_motion_chk") and self.reduced_motion_chk.isChecked() != checked:
+            self.reduced_motion_chk.setChecked(checked)
+
+    def _refresh_skin_head(self) -> None:
+        if not hasattr(self, "home_skin_head"):
+            return
+        skins_folder = self.mc_dir / "skins"
+        skin_png = None
+        if skins_folder.is_dir():
+            for cand in sorted(skins_folder.glob("*.png")):
+                skin_png = cand
+                break
+        if skin_png is not None:
+            pm = QPixmap(str(skin_png))
+            if not pm.isNull() and pm.width() >= 64 and pm.height() >= 32:
+                head = pm.copy(8, 8, 8, 8).scaled(
+                    36, 36, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation
+                )
+                self.home_skin_head.setIcon(QIcon(head))
+                self.home_skin_head.setIconSize(QSize(34, 34))
+                return
+        logo_pm = QPixmap(str(bundle_asset("static/brand/m_shield_logo.png")))
+        if not logo_pm.isNull():
+            self.home_skin_head.setIcon(QIcon(logo_pm))
+            self.home_skin_head.setIconSize(QSize(30, 30))
+
+    def _toggle_mcv_popover(self) -> None:
+        central = self.centralWidget()
+        if central is None:
+            return
+        if not hasattr(self, "mcv_popover"):
+            pop = QFrame(central)
+            pop.setObjectName("mcvPopover")
+            pop.setFixedSize(250, 148)
+            pl = QVBoxLayout(pop)
+            pl.setContentsMargins(12, 10, 12, 10)
+            pl.setSpacing(6)
+            self._mcv_pop_status = QLabel("MCVoice: Idle")
+            self._mcv_pop_status.setStyleSheet("color: #38BDF8; font-weight: 800; font-size: 12px;")
+            pl.addWidget(self._mcv_pop_status)
+            r1 = QHBoxLayout()
+            m_btn = QPushButton("Mute Mic")
+            m_btn.clicked.connect(self._toggle_vc_mute)
+            d_btn = QPushButton("Deafen")
+            d_btn.clicked.connect(self._toggle_vc_deafen)
+            r1.addWidget(m_btn)
+            r1.addWidget(d_btn)
+            pl.addLayout(r1)
+            open_vc = QPushButton("Open Voice (VC) Tab")
+            open_vc.clicked.connect(lambda: (pop.hide(), self.switch_tab("voice")))
+            pl.addWidget(open_vc)
+            pop.hide()
+            self.mcv_popover = pop
+
+        if self.mcv_popover.isVisible():
+            self.mcv_popover.hide()
+            return
+        self._mcv_pop_status.setText(f"MCVoice: {'Connected' if self._vc_connected else 'Idle'}")
+        pos = self.mcv_pill.mapTo(central, self.mcv_pill.rect().bottomLeft())
+        self.mcv_popover.move(max(12, min(pos.x() - 40, central.width() - 262)), pos.y() + 6)
+        self.mcv_popover.show()
+        self.mcv_popover.raise_()
+
+    def _ping_favorite_servers(self) -> None:
+        if not hasattr(self, "_server_dots") or os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+            return
+        import socket
+        import threading
+
+        def _worker() -> None:
+            results: dict[str, bool] = {}
+            for host in list(self._server_dots.keys()):
+                try:
+                    with socket.create_connection((host, 25565), timeout=1.2):
+                        results[host] = True
+                except OSError:
+                    results[host] = False
+            QTimer.singleShot(0, lambda: self._apply_server_pings(results))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _apply_server_pings(self, results: dict[str, bool]) -> None:
+        for host, ok in results.items():
+            dot = self._server_dots.get(host)
+            if dot is not None:
+                dot.setStyleSheet(
+                    f"color: {'#7CFF00' if ok else '#EF4444'}; font-size: 10px; border: none;"
+                )
+                dot.setToolTip("Online" if ok else "Offline")
+
+    def _copy_server_ip(self, host: str) -> None:
+        QApplication.clipboard().setText(host)
+        self.set_status(f"Copied server IP: {host}", "success")
+
+    def _join_server(self, host: str) -> None:
+        QApplication.clipboard().setText(host)
+        self.set_status(f"Server {host} copied — launching Minecraft...", "info")
+        if self.is_installed(self.target_version_id()):
+            self.play()
+        else:
+            self.switch_tab("play")
+
+    def toggle_esc_hud(self) -> None:
+        central = self.centralWidget()
+        if central is None:
+            return
+        if not hasattr(self, "esc_overlay"):
+            ov = QFrame(central)
+            ov.setStyleSheet("background: rgba(10, 10, 13, 210);")
+            ol = QVBoxLayout(ov)
+            ol.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            panel = QFrame()
+            panel.setObjectName("escOverlay")
+            panel.setFixedWidth(440)
+            pl = QVBoxLayout(panel)
+            pl.setContentsMargins(22, 18, 22, 18)
+            pl.setSpacing(10)
+
+            head = QHBoxLayout()
+            head.addWidget(CrestWidget(self, size=26))
+            ht = QLabel("MAVIX IN-GAME HUD MENU")
+            ht.setStyleSheet("color: #FFFFFF; font-size: 15px; font-weight: 900; letter-spacing: 1px;")
+            head.addWidget(ht)
+            head.addStretch(1)
+            x_btn = QPushButton("ESC")
+            x_btn.setFixedSize(46, 26)
+            x_btn.clicked.connect(self.toggle_esc_hud)
+            head.addWidget(x_btn)
+            pl.addLayout(head)
+
+            sub = QLabel("Version-safe client HUD modules (instant toggle):")
+            sub.setStyleSheet("color: #94A3B8; font-size: 11px;")
+            pl.addWidget(sub)
+
+            self._hud_modules: dict[str, QCheckBox] = {}
+            for mod_name in ("FPS Boost", "Fullbright", "Zoom", "Keystrokes", "MCV Voice"):
+                row = QFrame()
+                row.setStyleSheet(
+                    "QFrame { background: #13131A; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; }"
+                )
+                rl = QHBoxLayout(row)
+                rl.setContentsMargins(12, 7, 12, 7)
+                lbl = QLabel(mod_name)
+                lbl.setStyleSheet("color: #F8FAFC; font-weight: 700; border: none;")
+                chk = QCheckBox("Enabled")
+                chk.setChecked(mod_name in ("FPS Boost", "MCV Voice"))
+                rl.addWidget(lbl)
+                rl.addStretch(1)
+                rl.addWidget(chk)
+                pl.addWidget(row)
+                self._hud_modules[mod_name] = chk
+
+            act_row = QHBoxLayout()
+            act_row.setSpacing(8)
+            res_b = MavixLaunchButton("Resume")
+            res_b.setFixedHeight(36)
+            res_b.clicked.connect(self.toggle_esc_hud)
+            srv_b = QPushButton("Servers")
+            srv_b.clicked.connect(lambda: (ov.hide(), self.switch_tab("home")))
+            set_b = QPushButton("Settings")
+            set_b.clicked.connect(lambda: (ov.hide(), self.switch_tab("settings")))
+            act_row.addWidget(res_b, 1)
+            act_row.addWidget(srv_b)
+            act_row.addWidget(set_b)
+            pl.addLayout(act_row)
+
+            ol.addWidget(panel)
+            ov.hide()
+            self.esc_overlay = ov
+
+        vis = not self.esc_overlay.isVisible()
+        if vis:
+            self.esc_overlay.setGeometry(central.rect())
+            self.esc_overlay.show()
+            self.esc_overlay.raise_()
+        else:
+            self.esc_overlay.hide()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802
+        if event.key() == Qt.Key.Key_F9:
+            self.toggle_esc_hud()
+            return
+        if event.key() == Qt.Key.Key_Escape and hasattr(self, "esc_overlay") and self.esc_overlay.isVisible():
+            self.esc_overlay.hide()
+            return
+        super().keyPressEvent(event)
 
     def _select_loader_pill(self, loader: str) -> None:
         if self.loader_combo.currentText() != loader:
@@ -1386,6 +1771,9 @@ class MainWindow(QMainWindow):
         current = self.loader_combo.currentText()
         for name, button in self.loader_pills.items():
             button.setChecked(name == current)
+        if hasattr(self, "home_loader_pills"):
+            for name, button in self.home_loader_pills.items():
+                button.setChecked(name == current)
 
     def _update_folder_label(self) -> None:
         text = str(self.mc_dir)
@@ -1742,12 +2130,22 @@ class MainWindow(QMainWindow):
         if hasattr(self, "home_welcome_name"):
             self.home_welcome_name.setText(f"{player}!")
             ver_txt = self.current_version() or "—"
-            self.home_launch_sub.setText(f"Version: {ver_txt}  •  {loader}")
+            java_ok = bool(shutil.which("java") or (Path(self.mc_dir) / "runtime").exists())
+            java_txt = "Java Ready" if java_ok else "Java Auto"
+            if hasattr(self, "hero_mc_chip"):
+                self.hero_mc_chip.setText(f"MC {ver_txt}")
+                self.hero_ldr_chip.setText(loader)
+                self.hero_java_chip.setText(java_txt)
+            self.home_launch_sub.setText(f"MC {ver_txt}  •  {loader}  •  {java_txt}")
             self.home_version_lbl.setText(f"Minecraft {ver_txt} ({self.selected_loader()})")
             self.home_mc_st.setText(f"Minecraft: {'Ready' if installed else 'Install Required'}")
             self.home_ldr_st.setText(f"Loader: {loader}")
-            java_ok = bool(shutil.which("java") or (Path(self.mc_dir) / "runtime").exists())
-            self.home_java_st.setText(f"Java: {'Ready' if java_ok else 'Auto'}")
+            self.home_java_st.setText(java_txt)
+            if hasattr(self, "ram_pills"):
+                cur_ram = self.ram_slider.value()
+                for gb, rp in self.ram_pills.items():
+                    rp.setChecked(cur_ram == gb)
+            self._refresh_skin_head()
             self.home_sys_badge.setText("● All Systems Online" if installed else "● Install Required")
             self.home_sys_badge.setStyleSheet(
                 f"color: {'#00D9FF' if installed else '#FF4D6D'}; font-size: 10px; font-weight: 800;"
@@ -1756,12 +2154,17 @@ class MainWindow(QMainWindow):
             bkp_cnt = len(list((self.mc_dir / "backups").glob("*.zip"))) if (self.mc_dir / "backups").is_dir() else 0
             prof_cnt = len(self.profile_data.get("profiles") or [])
             cur_prof = self.profile_combo.currentText() or "Default"
-            self.home_stat_mods.setText(f"Mods Installed\n{mods_cnt}")
+            self.home_stat_mods.setText(f"{mods_cnt} Mods")
             self.home_stat_profile.setText(f"Active Profile\n{cur_prof}")
             self.home_stat_mcv.setText(f"MCV Sync\n{'Connected' if self._vc_connected else 'Idle'}")
             self.prof_mods_box.setText(f"{mods_cnt}\nMods")
             self.prof_bkp_box.setText(f"{bkp_cnt}\nBackups")
             self.prof_prof_box.setText(f"{prof_cnt}\nProfiles")
+            if hasattr(self, "mods_panel"):
+                ctx = (self.current_version(), self.selected_loader())
+                if getattr(self, "_last_mod_ctx", None) != ctx:
+                    self._last_mod_ctx = ctx
+                    self.mods_panel.set_target_context(*ctx)
         if self.theme == "light":
             palette = (
                 ("#ffe4e6", "#DC143C", "#9f1239"),
@@ -2020,6 +2423,9 @@ class MainWindow(QMainWindow):
 
     def _on_ram_changed(self, value: int) -> None:
         self.ram_label.setText(f"{value} GB")
+        if hasattr(self, "ram_pills"):
+            for gb, rp in self.ram_pills.items():
+                rp.setChecked(value == gb)
         self._save_current_profile()
 
     def _on_field_changed(self, _text: str) -> None:
@@ -2667,7 +3073,20 @@ def main() -> None:
 
     from .theme import stylesheet
 
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("mavix.minecraft.launcher")
+        except Exception:  # noqa: BLE001
+            pass
+
     app = QApplication(sys.argv)
+    icon_file = bundle_asset("assets/icon.ico")
+    if not icon_file.is_file():
+        icon_file = bundle_asset("assets/icon.png")
+    if icon_file.is_file():
+        app.setWindowIcon(QIcon(str(icon_file)))
     try:
         saved_theme = str(json.loads(CONFIG_PATH.read_text(encoding="utf-8")).get("theme") or "dark")
     except (OSError, ValueError):

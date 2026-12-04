@@ -82,10 +82,10 @@ class HeroBannerFrame(QFrame):
         self._scrim_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._scrim_label.setStyleSheet(
             "background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
-            "stop:0 rgba(7, 7, 11, 200), stop:0.36 rgba(14, 10, 22, 110), "
-            "stop:0.68 rgba(36, 10, 34, 30), stop:1 rgba(7, 7, 11, 0)); "
-            "border-radius: 14px; "
-            "border: 1px solid rgba(255, 23, 68, 115);"
+            "stop:0 rgba(10, 11, 13, 210), stop:0.45 rgba(12, 14, 18, 125), "
+            "stop:0.8 rgba(18, 24, 16, 45), stop:1 rgba(10, 11, 13, 95)); "
+            "border-radius: 12px; "
+            "border: 2px solid #7CFF00;"
         )
 
         self._crest_overlay = QLabel(self)
@@ -102,19 +102,11 @@ class HeroBannerFrame(QFrame):
         self._scrim_label.raise_()
         self._crest_overlay.raise_()
 
-        self._timer = QTimer(self)
-        self._timer.setInterval(33)
-        self._timer.timeout.connect(self._tick)
-        if _animations_allowed():
-            self._timer.start()
-
     def _update_bg_geometry(self) -> None:
         w, h = self.width(), self.height()
         if w <= 0 or h <= 0:
             return
-        dy = math.sin(self._phase) * 5.0 if _animations_allowed() else 0.0
-        dx = math.cos(self._phase * 0.5) * 4.0 if _animations_allowed() else 0.0
-        self._bg_label.setGeometry(int(-10 - dx), int(-10 - dy), w + 20, h + 20)
+        self._bg_label.setGeometry(0, 0, w, h)
         self._scrim_label.setGeometry(0, 0, w, h)
         self._crest_overlay.setGeometry(w - 46, 14, 32, 32)
         self._scrim_label.lower()
@@ -125,28 +117,6 @@ class HeroBannerFrame(QFrame):
         self._update_bg_geometry()
 
     def sync_motion(self) -> None:
-        if _animations_allowed():
-            if not self._timer.isActive():
-                self._timer.start()
-        else:
-            self._timer.stop()
-            self._phase = 0.0
-            self._update_bg_geometry()
-            self.update()
-
-    def _tick(self) -> None:
-        win = self.window()
-        if win is not None and (win.isMinimized() or not win.isVisible()):
-            return
-        self._phase = (self._phase + 0.045) % math.tau  # ~4.6s cycle
-        self._sweep += 0.009
-        if self._sweep > 2.5:
-            self._sweep = -0.5
-        for e in self._embers:
-            e[1] -= 0.0035
-            e[3] += 0.08
-            if e[1] < 0.04:
-                e[1] = 0.95
         self._update_bg_geometry()
         self.update()
 
@@ -260,20 +230,13 @@ class CyberGlassCard(QFrame):
         painter.setClipPath(clip)
 
         bg = QLinearGradient(0, 0, 0, rect.height())
-        bg.setColorAt(0.0, QColor(20, 22, 34, 224 if self._hovered else 208))
-        bg.setColorAt(1.0, QColor(11, 12, 19, 232))
+        bg.setColorAt(0.0, QColor(20, 23, 28, 236 if self._hovered else 224))
+        bg.setColorAt(1.0, QColor(12, 14, 18, 242))
         painter.fillRect(rect, bg)
 
-        # Subtle inner ambient accent glow (soft at rest, richer on hover)
-        if self._accent == "cyan":
-            acol = QColor(0, 217, 255, 24 if self._hovered else 8)
-            bcol = QColor(0, 217, 255, 165 if self._hovered else 36)
-        elif self._accent == "crimson":
-            acol = QColor(255, 23, 68, 24 if self._hovered else 8)
-            bcol = QColor(255, 23, 68, 165 if self._hovered else 36)
-        else:
-            acol = QColor(213, 0, 249, 22 if self._hovered else 8)
-            bcol = QColor(213, 0, 249, 155 if self._hovered else 34)
+        # Subtle inner ambient accent glow (soft at rest, toxic lime on hover)
+        acol = QColor(124, 255, 0, 26 if self._hovered else 6)
+        bcol = QColor(124, 255, 0, 195 if self._hovered else 42)
 
         ag = QRadialGradient(QPointF(rect.width() * 0.82, rect.height() * 0.15), rect.width() * 0.58)
         ag.setColorAt(0.0, acol)
@@ -281,15 +244,14 @@ class CyberGlassCard(QFrame):
         painter.fillRect(rect, ag)
 
         # Crisp top glass rim reflection
-        painter.setPen(QPen(QColor(255, 255, 255, 34 if self._hovered else 18), 1.0))
-        painter.drawLine(QPointF(16, 1), QPointF(rect.width() - 16, 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 30 if self._hovered else 14), 1.0))
+        painter.drawLine(QPointF(14, 1), QPointF(rect.width() - 14, 1))
 
         painter.setClipping(False)
         if not self._hovered:
-            # Neutral subtle glass border at rest; colored glow only on hover
-            bcol = QColor(255, 255, 255, 22)
-        painter.setPen(QPen(bcol, 1.3 if self._hovered else 1.0))
-        painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), 14, 14)
+            bcol = QColor(42, 46, 53, 220)
+        painter.setPen(QPen(bcol, 1.4 if self._hovered else 1.0))
+        painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), 12, 12)
         painter.end()
 
 
@@ -304,16 +266,10 @@ class MavixLaunchButton(QPushButton):
         self._launching = False
         self._pulse = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(33)
+        self._timer.setInterval(40)
         self._timer.timeout.connect(self._tick)
         if _animations_allowed():
             self._timer.start()
-
-        self._glow = QGraphicsDropShadowEffect(self)
-        self._glow.setBlurRadius(20)
-        self._glow.setOffset(0, 0)
-        self._glow.setColor(QColor(255, 23, 68, 145))
-        self.setGraphicsEffect(self._glow)
 
     def set_launching(self, launching: bool) -> None:
         self._launching = bool(launching)
@@ -325,20 +281,13 @@ class MavixLaunchButton(QPushButton):
         win = self.window()
         if win is not None and (win.isMinimized() or not win.isVisible()):
             return
-        self._sweep = (self._sweep + (0.028 if self._launching else 0.015))
-        if self._sweep > 1.8:
+        prev_sweep = self._sweep
+        self._sweep = (self._sweep + (0.032 if self._launching else 0.018))
+        if self._sweep > 2.2:
             self._sweep = -0.4
         self._pulse = (self._pulse + 0.14) % math.tau
-        if self._launching:
-            self._glow.setBlurRadius(24 + 8 * math.sin(self._pulse))
-            self._glow.setColor(QColor(0, 217, 255, 185))
-        elif self._hovered:
-            self._glow.setBlurRadius(28)
-            self._glow.setColor(QColor(255, 23, 68, 215))
-        else:
-            self._glow.setBlurRadius(18)
-            self._glow.setColor(QColor(255, 23, 68, 130))
-        self.update()
+        if self._launching or (0.0 <= self._sweep <= 1.25) or (0.0 <= prev_sweep <= 1.25):
+            self.update()
 
     def enterEvent(self, event) -> None:  # noqa: N802
         self._hovered = True
@@ -350,22 +299,26 @@ class MavixLaunchButton(QPushButton):
 
     def paintEvent(self, event) -> None:  # noqa: N802
         super().paintEvent(event)
-        if not _animations_allowed() or not self.isEnabled():
-            return
-        if 0.0 <= self._sweep <= 1.2:
-            painter = QPainter(self)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            rect = QRectF(self.rect())
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect())
+        # Subtle pixel/voxel corner accents matching Toxic Lime Voxel Esports style
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(10, 11, 13, 140))
+        for px, py in ((6, 6), (rect.width() - 10, 6), (6, rect.height() - 12), (rect.width() - 10, rect.height() - 12)):
+            painter.drawRect(QRectF(px, py, 4, 4))
+
+        if _animations_allowed() and self.isEnabled() and 0.0 <= self._sweep <= 1.2:
             clip = QPainterPath()
             clip.addRoundedRect(rect, 10, 10)
             painter.setClipPath(clip)
             cx = rect.width() * self._sweep
             sweep_grad = QLinearGradient(cx - 45, 0, cx + 45, rect.height())
             sweep_grad.setColorAt(0.0, QColor(255, 255, 255, 0))
-            sweep_grad.setColorAt(0.5, QColor(255, 255, 255, 65 if self._hovered else 38))
+            sweep_grad.setColorAt(0.5, QColor(255, 255, 255, 85 if self._hovered else 48))
             sweep_grad.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.fillRect(rect, sweep_grad)
-            painter.end()
+        painter.end()
 
 
 class _HoverGlowFilter(QObject):
@@ -403,17 +356,13 @@ class _HoverGlowFilter(QObject):
 
 
 def install_card_motion(card: QWidget, accent: str = "cyan") -> None:
-    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
-        return
-    col = QColor(255, 23, 68, 175) if accent == "crimson" else QColor(0, 217, 255, 155)
-    card.installEventFilter(_HoverGlowFilter(card, col, base_blur=4.0, hover_blur=26.0))
+    """Lightweight hover cursor & native CyberGlassCard rim glow (zero CPU shadow blur)."""
+    card.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 
 
 def install_button_motion(btn: QWidget, accent: str = "cyan") -> None:
-    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
-        return
-    col = QColor(255, 23, 68, 180) if accent == "crimson" else QColor(0, 217, 255, 160)
-    btn.installEventFilter(_HoverGlowFilter(btn, col, base_blur=0.0, hover_blur=18.0))
+    """Lightweight pointing-hand cursor & QSS hover transition (zero CPU shadow blur)."""
+    btn.setCursor(Qt.CursorShape.PointingHandCursor)
 
 
 def fade_in_widget(widget: QWidget | None, duration_ms: int = 210) -> None:
