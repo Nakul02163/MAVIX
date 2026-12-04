@@ -1,12 +1,12 @@
 # Privacy
 
-MiniLauncher ko banaaya hi is liye gaya tha ki user ka data safe rahe.
+Mavix ko banaaya hi is liye gaya tha ki user ka data safe rahe.
 
 ## Launcher kya karta hai
 
 - Mojang ke official servers se version list, game jar, libraries aur assets download karta hai.
 - Files `%APPDATA%\.minecraft` me save karta hai.
-- Apni settings `%APPDATA%\MiniLauncher\config.json` me save karta hai (username, RAM, version, game folder).
+- Apni settings `%APPDATA%\Mavix\config.json` me save karta hai (username, RAM, version, game folder).
 - Game ko locally `java` se start karta hai.
 
 ## Launcher kya NAHI karta hai

@@ -16,13 +16,13 @@ VSVersionInfo(
         StringTable(
           u'040904B0',
           [
-            StringStruct(u'CompanyName', u'MiniLauncher Contributors'),
-            StringStruct(u'FileDescription', u'MiniLauncher — Bloodline Obsidian Edition'),
+            StringStruct(u'CompanyName', u'Mavix Contributors'),
+            StringStruct(u'FileDescription', u'Mavix — Bloodline Obsidian Edition'),
             StringStruct(u'FileVersion', u'1.0.0.0'),
-            StringStruct(u'InternalName', u'MiniLauncher'),
-            StringStruct(u'LegalCopyright', u'MiniLauncher Contributors'),
-            StringStruct(u'OriginalFilename', u'MiniLauncher.exe'),
-            StringStruct(u'ProductName', u'MiniLauncher'),
+            StringStruct(u'InternalName', u'Mavix'),
+            StringStruct(u'LegalCopyright', u'Mavix Contributors'),
+            StringStruct(u'OriginalFilename', u'Mavix.exe'),
+            StringStruct(u'ProductName', u'Mavix'),
             StringStruct(u'ProductVersion', u'1.0.0.0')
           ]
         )

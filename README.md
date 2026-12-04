@@ -1,9 +1,9 @@
-# MiniLauncher
+# Mavix
 
-[![Build Windows exe](https://github.com/ghuduguu/minecraft-launcher/actions/workflows/build.yml/badge.svg)](https://github.com/ghuduguu/minecraft-launcher/actions/workflows/build.yml)
-[![Deploy website](https://github.com/ghuduguu/minecraft-launcher/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/ghuduguu/minecraft-launcher/actions/workflows/deploy-pages.yml)
+[![Build Windows exe](https://github.com/Nakul02163/MiniLauncher/actions/workflows/build.yml/badge.svg)](https://github.com/Nakul02163/MiniLauncher/actions/workflows/build.yml)
+[![Deploy website](https://github.com/Nakul02163/MiniLauncher/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Nakul02163/MiniLauncher/actions/workflows/deploy-pages.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows-0078d6.svg)](https://github.com/ghuduguu/minecraft-launcher/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078d6.svg)](https://github.com/Nakul02163/MiniLauncher/releases/latest)
 
 Chhota, khud ka Minecraft launcher — Python + PyQt6. Offline singleplayer ke saath Fabric aur Forge dono mod loaders support karta hai. Website: **[ghuduguu.github.io/minecraft-launcher](https://ghuduguu.github.io/minecraft-launcher/)**
 
@@ -30,13 +30,13 @@ Chhota, khud ka Minecraft launcher — Python + PyQt6. Offline singleplayer ke s
 
 **Option A — exe (easy):**
 
-1. [Latest Release](https://github.com/ghuduguu/minecraft-launcher/releases/latest) se `MiniLauncher.exe` download karo.
+1. [Latest Release](https://github.com/Nakul02163/MiniLauncher/releases/latest) se `Mavix.exe` download karo.
 2. Run karo → version list load hone do → **Install / Update** → **Play**.
 
 **Option B — source (no warning):**
 
 ```bat
-git clone https://github.com/ghuduguu/minecraft-launcher.git
+git clone https://github.com/Nakul02163/MiniLauncher.git
 cd minecraft-launcher
 pip install -r requirements.txt
 python -m launcher
@@ -46,7 +46,7 @@ Ya sirf `run.bat` chalao. Pehli baar version list load hone do, phir upar wale s
 
 ## Screenshots / demo
 
-![MiniLauncher main window](docs/screenshots/launcher.png)
+![Mavix main window](docs/screenshots/launcher.png)
 
 - Profiles + loader selection, RAM, game folder aur **Launch Summary** card
 - Dark console with colored logs, progress aur Clear button
@@ -69,7 +69,7 @@ Website preview: **[ghuduguu.github.io/minecraft-launcher](https://ghuduguu.gith
 1. Is folder ko public GitHub repo par push karo.
 2. Source se chalane par Python script hai — SmartScreen warning nahi aati.
 3. `.exe` ke liye `build_exe.bat` chalao, ya `v1.0` jaisa tag push karo → GitHub Actions automatically
-   release me `MiniLauncher.exe` attach karega.
+   release me `Mavix.exe` attach karega.
 4. Website `website/` folder se GitHub Pages par auto deploy hota hai (`deploy-pages.yml`).
 5. Unsigned exe par pehli baar *More info → Run anyway* aayega — ye normal hai. Source open aur
    har build GitHub Actions se banayi jaati hai, to users verify kar sakte hain. Certificate tab lena

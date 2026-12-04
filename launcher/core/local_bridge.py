@@ -65,7 +65,7 @@ async def _ws_read_frame(reader: asyncio.StreamReader) -> tuple[int, bytes] | No
 
 
 class LocalBridge(QObject):
-    """Two-way 127.0.0.1:28540 HTTP + WebSocket bridge between MCVoice Web and MiniLauncher."""
+    """Two-way 127.0.0.1:28540 HTTP + WebSocket bridge between MCVoice Web and Mavix."""
 
     room_synced = pyqtSignal(dict)
     launch_requested = pyqtSignal(str)
@@ -114,7 +114,7 @@ class LocalBridge(QObject):
             self._loop.stop()
 
     def send_action(self, action: dict) -> None:
-        """Broadcast a JSON action from MiniLauncher to all connected MCV web clients."""
+        """Broadcast a JSON action from Mavix to all connected MCV web clients."""
         loop = self._loop
         if loop is None or not loop.is_running() or not self._ws_clients:
             return

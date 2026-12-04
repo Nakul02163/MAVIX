@@ -1,7 +1,7 @@
-"""End-to-end integration test for MCVoice <-> MiniLauncher ecosystem.
+"""End-to-end integration test for MCVoice <-> Mavix ecosystem.
 
 Verifies:
-1. Ed25519 deep-link signing (MCVoice format) -> MiniLauncher verification + UI room sync.
+1. Ed25519 deep-link signing (MCVoice format) -> Mavix verification + UI room sync.
 2. LocalBridge HTTP (`GET /health`, `POST /sync-room`, `POST /launch`) and WebSocket (`WS /ws`)
    two-way sync (room metadata, speaking indicators, and mute/deafen/leave actions).
 """
@@ -226,7 +226,7 @@ def main() -> None:
             assert not win.vc_close_room_btn.isHidden()
             assert not win.vc_copy_invite_btn.isHidden()
 
-            # 5. Test two-way WebSocket: MiniLauncher mute -> MCV web client receives toggle_mute
+            # 5. Test two-way WebSocket: Mavix mute -> MCV web client receives toggle_mute
             ws = _ws_connect("127.0.0.1", port)
             try:
                 _ws_send_text(ws, json.dumps({"type": "speaking", "user_id": "u2", "speaking": True}))

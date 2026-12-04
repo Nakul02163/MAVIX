@@ -32,7 +32,7 @@ class AccountModal(QDialog):
         offline_username: str = "Player",
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Account Switcher — MiniLauncher")
+        self.setWindowTitle("Account Switcher — Mavix")
         self.setMinimumWidth(440)
         self.ms_account = ms_account
         self.offline_username = offline_username

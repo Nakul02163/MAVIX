@@ -72,7 +72,7 @@ class MojangOnlyAdapter(HTTPAdapter):
 
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "MiniLauncher/0.1"})
+SESSION.headers.update({"User-Agent": "Mavix/0.1"})
 _retry_strategy = Retry(
     total=3,
     backoff_factor=0.5,

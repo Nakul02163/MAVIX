@@ -1,4 +1,4 @@
-name: Build Windows Release (MiniLauncher)
+name: Build Windows Release (Mavix)
 
 on:
   push:
@@ -8,12 +8,24 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-windows:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify Mavix icon asset
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "assets/icon.ico")) { throw "assets/icon.ico missing from checkout" }
+          $b = [System.IO.File]::ReadAllBytes("assets/icon.ico")
+          $n = [BitConverter]::ToUInt16($b, 4)
+          if ($n -lt 5) { throw "assets/icon.ico is not a multi-size icon" }
+          Write-Host "Icon OK: $n sizes"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -26,7 +38,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest pyinstaller
 
-      - name: Run MiniLauncher tests
+      - name: Run Mavix tests
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
@@ -45,9 +57,9 @@ jobs:
       - name: Upload unsigned release artifacts (SignPath-ready)
         uses: actions/upload-artifact@v4
         with:
-          name: MiniLauncher-Win64-unsigned
+          name: Mavix-Win64-unsigned
           path: |
-            dist/MiniLauncher-Win64.zip
+            dist/Mavix-Win64.zip
             dist/SHA256SUMS.txt
-            dist/MiniLauncher/**
+            dist/Mavix/**
           if-no-files-found: error

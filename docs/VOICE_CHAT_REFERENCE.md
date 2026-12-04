@@ -1,4 +1,4 @@
-# Voice Chat Reference — MiniLauncher Website
+# Voice Chat Reference — Mavix Website
 
 > **Status:** Reference / design spec only. **No code has been written for this feature.**
 > Product direction: website-first social hub + download page + voice rooms. The
@@ -219,7 +219,7 @@ POST   /api/rooms/:id/invites         { expiresIn, maxUses }
 POST   /api/rooms/:id/kick            { userId, ban }
 
 GET    /api/releases/latest           launcher version manifest (auto-update)
-GET    /api/download                  → R2 signed URL for MiniLauncher.exe
+GET    /api/download                  → R2 signed URL for Mavix.exe
 ```
 
 ---

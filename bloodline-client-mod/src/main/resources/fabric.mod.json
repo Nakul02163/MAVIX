@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "bloodline_client",
+  "version": "${version}",
+  "name": "Bloodline Client",
+  "description": "In-game Bloodline Obsidian HUD & QoL mod menu (Right-Shift) bundled with Mavix.",
+  "authors": ["Mavix Contributors"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.minilauncher.bloodline.BloodlineClientMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

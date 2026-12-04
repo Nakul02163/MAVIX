@@ -1,4 +1,4 @@
-name: Build Windows Executable (MiniLauncher)
+name: Build Windows Executable (Mavix)
 
 on:
   push:
@@ -8,12 +8,24 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify Mavix icon asset
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "assets/icon.ico")) { throw "assets/icon.ico missing from checkout" }
+          $b = [System.IO.File]::ReadAllBytes("assets/icon.ico")
+          $n = [BitConverter]::ToUInt16($b, 4)
+          if ($n -lt 5) { throw "assets/icon.ico is not a multi-size icon" }
+          Write-Host "Icon OK: $n sizes"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -45,9 +57,9 @@ jobs:
       - name: Upload Windows release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MiniLauncher-Win64
+          name: Mavix-Win64
           path: |
-            dist/MiniLauncher-Win64.zip
+            dist/Mavix-Win64.zip
             dist/SHA256SUMS.txt
-            dist/MiniLauncher/MiniLauncher.exe
+            dist/Mavix/Mavix.exe
           if-no-files-found: error

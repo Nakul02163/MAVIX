@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
 class WelcomeDialog(QDialog):
     def __init__(self, parent=None, username: str = "Player"):
         super().__init__(parent)
-        self.setWindowTitle("Welcome to MiniLauncher")
+        self.setWindowTitle("Welcome to Mavix")
         self.resize(540, 360)
         self.username = username.strip() or "Player"
 
@@ -52,7 +52,7 @@ class WelcomeDialog(QDialog):
     def _intro_page(self) -> QWidget:
         return self._page(
             "<h2>Welcome 👋</h2>"
-            "<p>MiniLauncher is a small, private launcher for offline Minecraft "
+            "<p>Mavix is a small, private launcher for offline Minecraft "
             "singleplayer, with Fabric and Forge support.</p>"
             "<p>It uses your existing <b>.minecraft</b> folder. Your saves, mods and "
             "resource packs are never deleted.</p>"

@@ -12,15 +12,11 @@ from PyQt6.QtWidgets import QWidget
 class PulseWidget(QWidget):
     """Animated smooth Crimson -> Rose -> Ice Cyan waveform line graph (no fake telemetry)."""
 
-    def __init__(self, parent=None, height: int = 68):
+    def __init__(self, parent=None, height: int = 56):
         super().__init__(parent)
         self.setObjectName("pulseCard")
         self.setFixedHeight(height)
-        self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(75)
-        self._timer.timeout.connect(self._tick)
-        self._timer.start()
+        self._phase = 0.65
 
     def _tick(self) -> None:
         self._phase += 0.14

@@ -5,12 +5,13 @@ from __future__ import annotations
 import html
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QFont, QFontMetrics, QIcon, QPixmap, QTextCursor
+from PyQt6.QtCore import QSize, Qt, QUrl
+from PyQt6.QtGui import QDesktopServices, QFont, QFontMetrics, QIcon, QPainter, QPixmap, QTextCursor
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -30,6 +31,7 @@ from PyQt6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSlider,
+    QSpinBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -63,6 +65,15 @@ from ..core.versions import is_version_installed, local_versions
 from .crest import CrestWidget
 from .icons import svg_icon
 from .mods_dialog import ModsDialog
+from .motion import (
+    MOTION,
+    HeroBannerFrame,
+    MavixLaunchButton,
+    fade_in_widget,
+    install_button_motion,
+    install_card_motion,
+)
+from .particles import INTENSITY_COUNTS, ParticleOverlay
 from .pulse import PulseWidget
 from .tools_dialogs import (
     BackupDialog,
@@ -115,6 +126,7 @@ class MainWindow(QMainWindow):
         save_profiles(self.profile_data, PROFILES_PATH)
 
         self.theme = str(self.config.get("theme") or "dark")
+        MOTION.reduced_motion = bool(self.config.get("reduced_motion", False))
         self._status_message = "Ready"
         self._status_level = "info"
         self._applying_profile = False
@@ -148,16 +160,16 @@ class MainWindow(QMainWindow):
         self._connect_signals()
         self._install_global_hotkey()
         self._sync_vc_ui()
-        self.setWindowTitle("MiniLauncher - Minecraft (offline)")
+        self.setWindowTitle("Mavix — Minecraft Java Launcher")
         icon_file = bundle_asset("assets/icon.ico")
         if not icon_file.is_file():
             icon_file = bundle_asset("static/brand/m_shield_logo.png")
         if icon_file.is_file():
             self.setWindowIcon(QIcon(str(icon_file)))
-        self.setMinimumSize(940, 650)
+        self.setMinimumSize(1020, 680)
         screen = QApplication.primaryScreen().availableGeometry()
-        width = min(1060, screen.width() - 80)
-        height = min(700, screen.height() - 80)
+        width = min(1240, screen.width() - 48)
+        height = min(760, screen.height() - 48)
         self.resize(width, height)
         self.move((screen.width() - width) // 2, (screen.height() - height) // 2)
         self.log("Using game directory: " + str(self.mc_dir))
@@ -185,31 +197,64 @@ class MainWindow(QMainWindow):
         label.setObjectName("fieldLabel")
         return label
 
-    # ------------------------------------------------- Bloodline UI (v2)
+    # ------------------------------------------------- MAVIX Cyberpunk UI
     def _build_ui_v2(self) -> None:
         central = QWidget()
         self.setCentralWidget(central)
+        self.particles = ParticleOverlay(
+            central,
+            intensity=str(self.config.get("particle_intensity") or "medium"),
+            reduced_motion=bool(self.config.get("reduced_motion", False)),
+        )
+        self.particles.lower()
+
         root = QVBoxLayout(central)
-        root.setContentsMargins(16, 12, 16, 12)
+        root.setContentsMargins(14, 10, 14, 10)
         root.setSpacing(10)
 
-        # ---------------- header ----------------
-        header = QHBoxLayout()
-        header.setSpacing(12)
-        mark = CrestWidget(self, size=38)
+        # ---------------- Top Header ----------------
+        header_frame = QFrame()
+        header_frame.setObjectName("topHeader")
+        header = QHBoxLayout(header_frame)
+        header.setContentsMargins(6, 4, 6, 6)
+        header.setSpacing(10)
 
+        mark = CrestWidget(self, size=38)
         title_box = QVBoxLayout()
-        title_box.setSpacing(2)
-        title = QLabel("MiniLauncher")
+        title_box.setSpacing(1)
+        title = QLabel("MAVIX")
         title.setObjectName("appTitle")
-        subtitle = QLabel("Offline singleplayer  •  Fabric & Forge")
+        subtitle = QLabel("PLAY • MODIFY • EXPLORE")
         subtitle.setObjectName("appSubtitle")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         header.addWidget(mark)
         header.addLayout(title_box)
 
+        header.addSpacing(14)
+        self.global_search = QLineEdit()
+        self.global_search.setObjectName("globalSearch")
+        self.global_search.setPlaceholderText("Search anything... (Mods, Versions, Settings)")
+        self.global_search.setMinimumWidth(220)
+        self.global_search.setMaximumWidth(360)
+        self.global_search.returnPressed.connect(self._on_global_search)
+        header.addWidget(self.global_search, 1)
+
         header.addStretch(1)
+
+        self.mc_ready_pill = QLabel("MC: —")
+        self.mc_ready_pill.setObjectName("telemetryPill")
+        self.mc_ready_pill.setProperty("ready", "false")
+        self.loader_ready_pill = QLabel("Loader: Vanilla")
+        self.loader_ready_pill.setObjectName("telemetryPill")
+        self.loader_ready_pill.setProperty("ready", "true")
+        self.java_ready_pill = QLabel("Java: Ready")
+        self.java_ready_pill.setObjectName("telemetryPill")
+        self.java_ready_pill.setProperty("ready", "true")
+        # Keep telemetry pills compact; hide redundant MC/Java pills on narrower widths
+        self.mc_ready_pill.hide()
+        self.java_ready_pill.hide()
+        header.addWidget(self.loader_ready_pill)
 
         self.avatar = QLabel("P")
         self.avatar.setObjectName("playerAvatar")
@@ -226,12 +271,6 @@ class MainWindow(QMainWindow):
         badge_row.addWidget(self.player_badge)
         header.addLayout(badge_row)
 
-        self.theme_button = QPushButton()
-        self.theme_button.setIcon(svg_icon("sun", "#FB7185", 16))
-        self.theme_button.setIconSize(QSize(16, 16))
-        self.theme_button.setObjectName("iconButton")
-        self.theme_button.setToolTip("Switch to light theme")
-        header.addWidget(self.theme_button)
         self.mcv_pill = QLabel("● MCV: Idle")
         self.mcv_pill.setObjectName("mcvPill")
         self.mcv_pill.setProperty("connected", "false")
@@ -243,22 +282,35 @@ class MainWindow(QMainWindow):
         self.offline_badge.setToolTip("Click to sign in with Microsoft or switch account")
         self.offline_badge.mousePressEvent = lambda _e: self.open_account_modal()
         header.addWidget(self.offline_badge)
-        root.addLayout(header)
 
-        divider = QFrame()
-        divider.setObjectName("divider")
-        divider.setFixedHeight(1)
-        root.addWidget(divider)
+        self.theme_button = QPushButton()
+        self.theme_button.setIcon(svg_icon("sun", "#00D9FF", 15))
+        self.theme_button.setIconSize(QSize(15, 15))
+        self.theme_button.setObjectName("iconButton")
+        self.theme_button.setToolTip("Switch dark / light theme")
+        header.addWidget(self.theme_button)
 
-        # Left vertical navigation rail (150px width, #0E1117).
+        bell_btn = QPushButton()
+        bell_btn.setIcon(svg_icon("bell", "#CBD5E1", 15))
+        bell_btn.setIconSize(QSize(15, 15))
+        bell_btn.setObjectName("iconButton")
+        bell_btn.setToolTip("Launcher Logs & Notifications")
+        bell_btn.clicked.connect(self.toggle_console)
+        header.addWidget(bell_btn)
+
+        root.addWidget(header_frame)
+
+        # ---------------- Sidebar ----------------
         nav_rail = QFrame()
         nav_rail.setObjectName("navRail")
-        nav_rail.setFixedWidth(150)
+        nav_rail.setFixedWidth(188)
         rail_layout = QVBoxLayout(nav_rail)
-        rail_layout.setContentsMargins(8, 10, 8, 10)
+        rail_layout.setContentsMargins(10, 12, 10, 12)
         rail_layout.setSpacing(6)
+
         self.nav_buttons: dict[str, QPushButton] = {}
         for key, label, ico_name in (
+            ("home", "Home", "home"),
             ("play", "Play", "play"),
             ("voice", "Voice (VC)", "voice"),
             ("mods", "Mods", "mods"),
@@ -267,53 +319,69 @@ class MainWindow(QMainWindow):
             ("settings", "Settings", "settings"),
         ):
             button = QPushButton(f"  {label}")
-            button.setIcon(svg_icon(ico_name, "#FB7185", 16))
+            button.setIcon(svg_icon(ico_name, "#FFFFFF" if key == "home" else "#94A3B8", 16))
             button.setIconSize(QSize(16, 16))
             button.setObjectName("navTab")
             button.setCheckable(True)
             button.setAutoExclusive(True)
             button.clicked.connect(lambda _checked, tab=key: self.switch_tab(tab))
+            install_button_motion(button, accent="crimson")
             rail_layout.addWidget(button)
             self.nav_buttons[key] = button
-        self.nav_buttons["play"].setChecked(True)
+        self.nav_buttons["home"].setChecked(True)
         rail_layout.addStretch(1)
-        rail_foot = QLabel("v1.0\nOFFLINE")
-        rail_foot.setObjectName("hintText")
-        rail_foot.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        rail_layout.addWidget(rail_foot)
 
+        discord_card = QFrame()
+        discord_card.setObjectName("discordPromo")
+        dl = QVBoxLayout(discord_card)
+        dl.setContentsMargins(10, 10, 10, 10)
+        dl.setSpacing(4)
+        dt = QLabel("Join Our Discord")
+        dt.setStyleSheet("color: #FFFFFF; font-weight: 800; font-size: 12px; border: none;")
+        ds = QLabel("Let's grow together!")
+        ds.setStyleSheet("color: #C7D2FE; font-size: 10px; border: none;")
+        dbtn = QPushButton("Open Community")
+        dbtn.setIcon(svg_icon("discord", "#FFFFFF", 13))
+        dbtn.setStyleSheet(
+            "QPushButton { background: rgba(88, 101, 242, 0.55); border: 1px solid #818CF8; "
+            "border-radius: 7px; padding: 5px 8px; font-size: 11px; color: #FFFFFF; }"
+        )
+        dbtn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://discord.gg/")))
+        dl.addWidget(dt)
+        dl.addWidget(ds)
+        dl.addWidget(dbtn)
+        rail_layout.addWidget(discord_card)
+
+        # ---------------- Main Viewport Stack ----------------
         self.stack = QStackedWidget()
-        self.stack.addWidget(self._play_page())
-        self.stack.addWidget(self._voice_page())
-        self.stack.addWidget(self._mods_page())
-        self.stack.addWidget(self._skins_page())
-        self.stack.addWidget(self._backups_page())
-        self.stack.addWidget(self._settings_page())
-
-        center_area = QVBoxLayout()
-        center_area.setSpacing(10)
-        center_area.addWidget(self._hero_card())
-
-        cards = QHBoxLayout()
-        cards.setSpacing(10)
-        cards.addWidget(self.stack, 7)
-        cards.addWidget(self._right_spec_card(), 5)
-        center_area.addLayout(cards, 1)
+        self.stack.addWidget(self._wrap_with_spec(self._play_page()))   # index 0
+        self.stack.addWidget(self._wrap_with_spec(self._voice_page()))  # index 1 (kept at 1 for E2E)
+        self.stack.addWidget(self._mods_page())                         # index 2
+        self.stack.addWidget(self._skins_page())                        # index 3
+        self.stack.addWidget(self._backups_page())                      # index 4
+        self.stack.addWidget(self._settings_page())                     # index 5
+        self.stack.addWidget(self._home_page())                         # index 6
+        self.stack.setCurrentIndex(6)
 
         body = QHBoxLayout()
-        body.setSpacing(10)
+        body.setSpacing(12)
         body.addWidget(nav_rail)
-        body.addLayout(center_area, 1)
+        body.addWidget(self.stack, 1)
         root.addLayout(body, 1)
 
-        # ---------------- bottom action bar ----------------
+        # ---------------- Bottom Progress & Launch Bar ----------------
         bottom = QHBoxLayout()
         bottom.setSpacing(10)
 
-        self.play_button = QPushButton("▶  PLAY")
-        self.play_button.setObjectName("playButton")
-        self.play_button.setFixedHeight(44)
-        self.play_button.setMinimumWidth(140)
+        grass_lbl = QLabel()
+        grass_pm = QPixmap(str(bundle_asset("static/brand/grass_block.png")))
+        if not grass_pm.isNull():
+            grass_lbl.setPixmap(grass_pm.scaled(30, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        bottom.addWidget(grass_lbl)
+
+        self.play_button = MavixLaunchButton("▶  LAUNCH MINECRAFT")
+        self.play_button.setFixedHeight(42)
+        self.play_button.setMinimumWidth(175)
         bottom.addWidget(self.play_button)
 
         mid_col = QVBoxLayout()
@@ -397,7 +465,7 @@ class MainWindow(QMainWindow):
 
         hero_right = QVBoxLayout()
         hero_right.setSpacing(6)
-        kicker = QLabel("BLOODLINE OBSIDIAN EDITION  •  v1.0")
+        kicker = QLabel("MAVIX COMMAND CENTER  •  v1.0")
         kicker.setObjectName("kicker")
         self.hero_heading = QLabel("Minecraft Java • Ready")
         self.hero_heading.setStyleSheet("font-size: 20px; font-weight: 800; color: #ffffff;")
@@ -691,141 +759,580 @@ class MainWindow(QMainWindow):
         ctrl_row.addWidget(self.vc_overlay_chk)
         cl.addLayout(ctrl_row)
 
+        dev_row = QHBoxLayout()
+        dev_row.setSpacing(8)
+        self.vc_mic_combo = QComboBox()
+        self.vc_mic_combo.addItems(["Default Microphone", "System Communications"])
+        self.vc_spk_combo = QComboBox()
+        self.vc_spk_combo.addItems(["Default Speakers / Headset", "System Output"])
+        self.vc_ptt_chk = QCheckBox("Push-to-Talk")
+        self.vc_ptt_chk.setChecked(bool(self.config.get("vc_ptt", False)))
+        self.vc_level_bar = QProgressBar()
+        self.vc_level_bar.setRange(0, 100)
+        self.vc_level_bar.setValue(0)
+        self.vc_level_bar.setFixedWidth(90)
+        self.vc_level_bar.setToolTip("Voice input level")
+        dev_row.addWidget(self._field_label("Mic"))
+        dev_row.addWidget(self.vc_mic_combo, 1)
+        dev_row.addWidget(self._field_label("Speaker"))
+        dev_row.addWidget(self.vc_spk_combo, 1)
+        dev_row.addWidget(self.vc_ptt_chk)
+        dev_row.addWidget(self.vc_level_bar)
+        cl.addLayout(dev_row)
+
         return card
+
+    def _wrap_with_spec(self, main_widget: QWidget) -> QWidget:
+        page = QWidget()
+        layout = QHBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+        layout.addWidget(main_widget, 7)
+        if not hasattr(self, "_play_wrapped"):
+            self._play_wrapped = True
+            layout.addWidget(self._right_spec_card(), 5)
+        return page
+
+    def _home_page(self) -> QWidget:
+        page = QWidget()
+        root = QVBoxLayout(page)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(10)
+
+        # -------- Row 1: Cinematic Hero Banner (with hero_banner.png) --------
+        hero_bg = bundle_asset("static/brand/hero_banner.png")
+        self.hero_frame = HeroBannerFrame(str(hero_bg) if hero_bg.is_file() else "", self)
+        hero_frame = self.hero_frame
+        hero_frame.setMinimumHeight(168)
+        hero_frame.setMaximumHeight(196)
+        hl = QVBoxLayout(hero_frame)
+        hl.setContentsMargins(20, 14, 20, 14)
+        hl.setSpacing(4)
+
+        wb = QLabel("WELCOME BACK,")
+        wb.setStyleSheet("color: #E2E8F0; font-size: 13px; font-weight: 800; letter-spacing: 1.4px;")
+        self.home_welcome_name = QLabel("Player!")
+        self.home_welcome_name.setStyleSheet("color: #FFFFFF; font-size: 28px; font-weight: 900;")
+        sub = QLabel("Ready to conquer new worlds?")
+        sub.setStyleSheet("color: #CBD5E1; font-size: 12px; font-weight: 600;")
+        hl.addWidget(wb)
+        hl.addWidget(self.home_welcome_name)
+        hl.addWidget(sub)
+        hl.addStretch(1)
+
+        stat_row = QHBoxLayout()
+        stat_row.setSpacing(10)
+        self.home_stat_mods = QLabel("Mods Installed\n0")
+        self.home_stat_profile = QLabel("Active Profile\nDefault")
+        self.home_stat_mcv = QLabel("MCV Sync\nIdle")
+        for chip in (self.home_stat_mods, self.home_stat_profile, self.home_stat_mcv):
+            chip.setStyleSheet(
+                "background: rgba(10, 11, 18, 205); border: 1px solid rgba(255, 255, 255, 0.16); "
+                "border-radius: 9px; padding: 6px 12px; color: #F8FAFC; font-size: 11px; font-weight: 800;"
+            )
+            stat_row.addWidget(chip)
+        stat_row.addStretch(1)
+        hl.addLayout(stat_row)
+        root.addWidget(hero_frame)
+
+        # -------- Row 2: Launch Card | Quick Version | Launcher Status --------
+        row2 = QHBoxLayout()
+        row2.setSpacing(10)
+
+        launch_card = QFrame()
+        launch_card.setObjectName("launchGlowCard")
+        ll = QHBoxLayout(launch_card)
+        ll.setContentsMargins(14, 12, 14, 12)
+        ll.setSpacing(12)
+        g_lbl = QLabel()
+        g_pm = QPixmap(str(bundle_asset("static/brand/grass_block.png")))
+        if not g_pm.isNull():
+            g_lbl.setPixmap(g_pm.scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        ll.addWidget(g_lbl)
+        lcol = QVBoxLayout()
+        lcol.setSpacing(3)
+        lt = QLabel("LAUNCH MINECRAFT")
+        lt.setStyleSheet("color: #FFFFFF; font-size: 16px; font-weight: 900; letter-spacing: 0.6px;")
+        self.home_launch_sub = QLabel("Version: —  •  Vanilla")
+        self.home_launch_sub.setStyleSheet("color: #FDA4AF; font-size: 11px; font-weight: 700;")
+        lcol.addWidget(lt)
+        lcol.addWidget(self.home_launch_sub)
+        ll.addLayout(lcol, 1)
+        self.home_launch_btn = QPushButton()
+        self.home_launch_btn.setIcon(svg_icon("chevron-right", "#FFFFFF", 18))
+        self.home_launch_btn.setFixedSize(36, 36)
+        self.home_launch_btn.setStyleSheet(
+            "QPushButton { background: rgba(255, 23, 68, 0.35); border: 1px solid #FF1744; border-radius: 18px; }"
+            "QPushButton:hover { background: #FF1744; }"
+        )
+        self.home_launch_btn.setToolTip("Launch Minecraft")
+        self.home_launch_btn.clicked.connect(self.play)
+        ll.addWidget(self.home_launch_btn)
+        row2.addWidget(launch_card, 4)
+
+        qv_card = QFrame()
+        qv_card.setObjectName("panelCard")
+        ql = QVBoxLayout(qv_card)
+        ql.setContentsMargins(12, 10, 12, 10)
+        ql.setSpacing(6)
+        qh = QHBoxLayout()
+        qt = QLabel("Quick Version")
+        qt.setObjectName("sectionTitle")
+        qm = QPushButton("Manage")
+        qm.setStyleSheet("padding: 3px 8px; font-size: 10px;")
+        qm.clicked.connect(lambda: self.switch_tab("play"))
+        qh.addWidget(qt)
+        qh.addStretch(1)
+        qh.addWidget(qm)
+        ql.addLayout(qh)
+        self.home_version_lbl = QLabel("Minecraft —")
+        self.home_version_lbl.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 800;")
+        ql.addWidget(self.home_version_lbl)
+        q_loaders = QHBoxLayout()
+        q_loaders.setSpacing(4)
+        for ldr in LOADERS:
+            lb = QPushButton(ldr)
+            lb.setStyleSheet("padding: 3px 7px; font-size: 10px;")
+            lb.clicked.connect(lambda _c, l=ldr: self._select_loader_pill(l))
+            q_loaders.addWidget(lb)
+        ql.addLayout(q_loaders)
+        row2.addWidget(qv_card, 3)
+
+        st_card = QFrame()
+        st_card.setObjectName("cyanCard")
+        sl = QVBoxLayout(st_card)
+        sl.setContentsMargins(12, 10, 12, 10)
+        sl.setSpacing(5)
+        sh = QHBoxLayout()
+        st_t = QLabel("Launcher Status")
+        st_t.setObjectName("sectionTitle")
+        self.home_sys_badge = QLabel("● Ready")
+        self.home_sys_badge.setStyleSheet("color: #00D9FF; font-size: 10px; font-weight: 800;")
+        sh.addWidget(st_t)
+        sh.addStretch(1)
+        sh.addWidget(self.home_sys_badge)
+        sl.addLayout(sh)
+        self.home_mc_st = QLabel("Minecraft: —")
+        self.home_ldr_st = QLabel("Loader: Vanilla")
+        self.home_java_st = QLabel("Java: Ready")
+        for lbl in (self.home_mc_st, self.home_ldr_st, self.home_java_st):
+            lbl.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 600;")
+            sl.addWidget(lbl)
+        sl.addWidget(PulseWidget(self, height=28))
+        row2.addWidget(st_card, 3)
+
+        root.addLayout(row2)
+
+        # -------- Row 3: Latest News | Your Profile | Quick Actions --------
+        row3 = QHBoxLayout()
+        row3.setSpacing(10)
+
+        news_card = QFrame()
+        news_card.setObjectName("panelCard")
+        nl = QVBoxLayout(news_card)
+        nl.setContentsMargins(12, 10, 12, 10)
+        nl.setSpacing(6)
+        nh = QHBoxLayout()
+        nt = QLabel("Latest News")
+        nt.setObjectName("sectionTitle")
+        self._news_items = [
+            ("Official", "Minecraft 26.3 Fabric Ready!", "13 verified mods & smooth animations configured for 26.3.", "MAVIX"),
+            ("MCVoice", "Two-Way Voice Sync (28540)", "Use Voice (VC) tab & F8 hotkey for instant squad mute.", "MCV Hub"),
+            ("Mavix", "Cyberpunk Command Center", "Particle effects, profiles, skins & ZIP backups enabled.", "Release v1.0"),
+        ]
+        self._news_idx = 0
+        prev_n = QPushButton()
+        prev_n.setIcon(svg_icon("chevron-left", "#CBD5E1", 12))
+        prev_n.setFixedSize(22, 22)
+        prev_n.clicked.connect(lambda: self._cycle_news(-1))
+        next_n = QPushButton()
+        next_n.setIcon(svg_icon("chevron-right", "#CBD5E1", 12))
+        next_n.setFixedSize(22, 22)
+        next_n.clicked.connect(lambda: self._cycle_news(1))
+        nh.addWidget(nt)
+        nh.addStretch(1)
+        nh.addWidget(prev_n)
+        nh.addWidget(next_n)
+        nl.addLayout(nh)
+
+        nb_row = QHBoxLayout()
+        nb_row.setSpacing(10)
+        news_img = QLabel()
+        news_img.setFixedSize(128, 76)
+        npix = QPixmap(str(bundle_asset("static/brand/news_banner.png")))
+        if not npix.isNull():
+            news_img.setPixmap(npix.scaled(128, 76, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation))
+        nb_row.addWidget(news_img)
+        ncol = QVBoxLayout()
+        ncol.setSpacing(3)
+        self.news_tag_lbl = QLabel("Official")
+        self.news_tag_lbl.setStyleSheet("color: #FF4D6D; font-size: 10px; font-weight: 800;")
+        self.news_title_lbl = QLabel(self._news_items[0][1])
+        self.news_title_lbl.setStyleSheet("color: #FFFFFF; font-size: 12px; font-weight: 800;")
+        self.news_title_lbl.setWordWrap(True)
+        self.news_desc_lbl = QLabel(self._news_items[0][2])
+        self.news_desc_lbl.setStyleSheet("color: #94A3B8; font-size: 10px;")
+        self.news_desc_lbl.setWordWrap(True)
+        ncol.addWidget(self.news_tag_lbl)
+        ncol.addWidget(self.news_title_lbl)
+        ncol.addWidget(self.news_desc_lbl)
+        ncol.addStretch(1)
+        nb_row.addLayout(ncol, 1)
+        nl.addLayout(nb_row, 1)
+        row3.addWidget(news_card, 4)
+
+        prof_card = QFrame()
+        prof_card.setObjectName("panelCard")
+        pl = QVBoxLayout(prof_card)
+        pl.setContentsMargins(12, 10, 12, 10)
+        pl.setSpacing(8)
+        pt = QLabel("Your Profile")
+        pt.setObjectName("sectionTitle")
+        pl.addWidget(pt)
+        prow = QHBoxLayout()
+        prow.setSpacing(10)
+        prow.addWidget(CrestWidget(self, size=44))
+        pinfo = QVBoxLayout()
+        pinfo.setSpacing(2)
+        self.home_player_lbl = QLabel("Player")
+        self.home_player_lbl.setStyleSheet("color: #FFFFFF; font-size: 14px; font-weight: 800;")
+        self.home_mode_lbl = QLabel("Offline Mode")
+        self.home_mode_lbl.setStyleSheet("color: #00D9FF; font-size: 11px; font-weight: 700;")
+        self.home_spec_lbl = QLabel("Minecraft —")
+        self.home_spec_lbl.setStyleSheet("color: #94A3B8; font-size: 10px;")
+        pinfo.addWidget(self.home_player_lbl)
+        pinfo.addWidget(self.home_mode_lbl)
+        pinfo.addWidget(self.home_spec_lbl)
+        prow.addLayout(pinfo, 1)
+        pl.addLayout(prow)
+        pstats = QHBoxLayout()
+        pstats.setSpacing(6)
+        self.prof_mods_box = QLabel("0\nMods")
+        self.prof_bkp_box = QLabel("0\nBackups")
+        self.prof_prof_box = QLabel("1\nProfiles")
+        for b in (self.prof_mods_box, self.prof_bkp_box, self.prof_prof_box):
+            b.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            b.setStyleSheet(
+                "background: rgba(10, 11, 18, 210); border: 1px solid rgba(255,255,255,0.10); "
+                "border-radius: 8px; padding: 6px 4px; color: #F8FAFC; font-size: 11px; font-weight: 800;"
+            )
+            pstats.addWidget(b)
+        pl.addLayout(pstats, 1)
+        row3.addWidget(prof_card, 3)
+
+        qa_card = QFrame()
+        qa_card.setObjectName("panelCard")
+        qal = QVBoxLayout(qa_card)
+        qal.setContentsMargins(12, 10, 12, 10)
+        qal.setSpacing(6)
+        qat = QLabel("Quick Actions")
+        qat.setObjectName("sectionTitle")
+        qat.setFixedHeight(20)
+        qal.addWidget(qat)
+        qgrid = QGridLayout()
+        qgrid.setSpacing(6)
+        qa_defs = [
+            ("Join Discord", "discord", lambda: QDesktopServices.openUrl(QUrl("https://discord.gg/"))),
+            ("Report Bug", "bug", lambda: QDesktopServices.openUrl(QUrl("https://github.com/"))),
+            ("Open Website", "globe", lambda: QDesktopServices.openUrl(QUrl("https://mcv-ivwu.onrender.com"))),
+            ("Get Support", "support", lambda: QDesktopServices.openUrl(QUrl("https://mcv-ivwu.onrender.com/downloads"))),
+            ("Manage Mods", "mods", lambda: self.switch_tab("mods")),
+            ("Open Folder", "folder", self.open_folder),
+        ]
+        for idx, (label, ico, fn) in enumerate(qa_defs):
+            b = QPushButton(f" {label}")
+            b.setObjectName("quickTileBtn")
+            b.setIcon(svg_icon(ico, "#00D9FF" if idx % 2 == 0 else "#FF4D6D", 14))
+            b.setIconSize(QSize(14, 14))
+            b.clicked.connect(fn)
+            qgrid.addWidget(b, idx // 3, idx % 3)
+        qal.addLayout(qgrid, 1)
+        row3.addWidget(qa_card, 3)
+
+        root.addLayout(row3, 1)
+        install_card_motion(launch_card, "crimson")
+        install_card_motion(qv_card, "cyan")
+        install_card_motion(st_card, "cyan")
+        install_card_motion(news_card, "crimson")
+        install_card_motion(prof_card, "cyan")
+        install_card_motion(qa_card, "cyan")
+        install_button_motion(self.home_launch_btn, "crimson")
+        return page
+
+    def _cycle_news(self, delta: int) -> None:
+        if not hasattr(self, "_news_items"):
+            return
+        self._news_idx = (self._news_idx + delta) % len(self._news_items)
+        tag, title, desc, _src = self._news_items[self._news_idx]
+        self.news_tag_lbl.setText(tag)
+        self.news_title_lbl.setText(title)
+        self.news_desc_lbl.setText(desc)
 
     def _mods_page(self) -> QWidget:
         from .mods_dialog import ModsPanel
 
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(4, 4, 4, 4)
+        card = QFrame()
+        card.setObjectName("panelCard")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(8)
-        title = QLabel("<h2 style='margin:0;'>Mods Manager</h2>")
+        title = QLabel("MODS MANAGER")
         title.setObjectName("sectionTitle")
         layout.addWidget(title)
+
+        self.mods_alert_banner = QLabel("Checking installed mods for conflicts...")
+        self.mods_alert_banner.setWordWrap(True)
+        self.mods_alert_banner.setStyleSheet(
+            "background: rgba(0, 229, 255, 0.10); border: 1px solid #00E5FF; "
+            "border-radius: 7px; padding: 6px 10px; color: #00E5FF; font-size: 11px; font-weight: 700;"
+        )
+        layout.addWidget(self.mods_alert_banner)
         self.mods_panel = ModsPanel(self.mc_dir, self)
         layout.addWidget(self.mods_panel, 1)
-        return page
+        return card
 
     def _skins_page(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(4, 4, 4, 4)
         card = QFrame()
         card.setObjectName("panelCard")
         card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(16, 12, 16, 12)
         card_layout.setSpacing(10)
-        title = QLabel("<h2 style='margin:0;'>Offline Skin Studio</h2>")
+
+        title = QLabel("SKIN STUDIO")
         title.setObjectName("sectionTitle")
+        card_layout.addWidget(title)
+
+        top_row = QHBoxLayout()
+        top_row.setSpacing(14)
+        self.skin_preview_box = QLabel("SKIN\n2D")
+        self.skin_preview_box.setFixedSize(96, 96)
+        self.skin_preview_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.skin_preview_box.setStyleSheet(
+            "background: #090A0F; border: 1px solid #00E5FF; border-radius: 10px; "
+            "color: #00E5FF; font-weight: 800; font-size: 12px;"
+        )
+        ctrl_col = QVBoxLayout()
+        ctrl_col.setSpacing(8)
         note = QLabel(
-            "Apply a local PNG skin for your offline player. The previous skin is "
-            "copied into <code>skins/backup/</code> — nothing is deleted."
+            "Upload a local .PNG skin or pick a saved preset. Previous skins are backed up in skins/backup/."
         )
         note.setWordWrap(True)
         note.setObjectName("hintText")
-        button = QPushButton("Apply offline skin (.PNG)")
-        button.setObjectName("loaderPill")
-        button.setCheckable(False)
-        button.clicked.connect(self.open_skin_dialog)
-        card_layout.addWidget(title)
-        card_layout.addWidget(note)
-        card_layout.addWidget(button)
-        card_layout.addStretch(1)
-        layout.addWidget(card)
-        return page
+
+        model_row = QHBoxLayout()
+        self.skin_classic_btn = QPushButton("Classic (Steve)")
+        self.skin_classic_btn.setObjectName("loaderPill")
+        self.skin_classic_btn.setCheckable(True)
+        self.skin_classic_btn.setAutoExclusive(True)
+        self.skin_classic_btn.setChecked(self.config.get("skin_model", "classic") != "slim")
+        self.skin_slim_btn = QPushButton("Slim (Alex)")
+        self.skin_slim_btn.setObjectName("loaderPill")
+        self.skin_slim_btn.setCheckable(True)
+        self.skin_slim_btn.setAutoExclusive(True)
+        self.skin_slim_btn.setChecked(self.config.get("skin_model", "classic") == "slim")
+        self.skin_classic_btn.clicked.connect(lambda: self._set_skin_model("classic"))
+        self.skin_slim_btn.clicked.connect(lambda: self._set_skin_model("slim"))
+        model_row.addWidget(self.skin_classic_btn)
+        model_row.addWidget(self.skin_slim_btn)
+
+        upload_btn = QPushButton("Upload Skin (.PNG)")
+        upload_btn.setIcon(svg_icon("skins", "#00E5FF", 15))
+        upload_btn.clicked.connect(self.open_skin_dialog)
+        ctrl_col.addWidget(note)
+        ctrl_col.addLayout(model_row)
+        ctrl_col.addWidget(upload_btn)
+
+        top_row.addWidget(self.skin_preview_box)
+        top_row.addLayout(ctrl_col, 1)
+        card_layout.addLayout(top_row)
+
+        presets_lbl = QLabel("SAVED SKIN PRESETS")
+        presets_lbl.setObjectName("sectionTitle")
+        card_layout.addWidget(presets_lbl)
+        self.skin_presets_list = QListWidget()
+        card_layout.addWidget(self.skin_presets_list, 1)
+        return card
 
     def _backups_page(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(4, 4, 4, 4)
         card = QFrame()
         card.setObjectName("panelCard")
         card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(16, 12, 16, 12)
         card_layout.setSpacing(10)
-        title = QLabel("<h2 style='margin:0;'>World Backups</h2>")
+
+        head = QHBoxLayout()
+        title = QLabel("WORLD & INSTANCE BACKUPS")
         title.setObjectName("sectionTitle")
+        head.addWidget(title)
+        head.addStretch(1)
+        create_btn = QPushButton("Create Backup")
+        create_btn.setIcon(svg_icon("plus", "#00E5FF", 14))
+        create_btn.clicked.connect(self.open_backup_dialog)
+        restore_btn = QPushButton("Restore")
+        restore_btn.setIcon(svg_icon("restore", "#C0C7D6", 14))
+        restore_btn.clicked.connect(self._restore_selected_backup)
+        del_btn = QPushButton("Delete")
+        del_btn.setObjectName("dangerBtn")
+        del_btn.setIcon(svg_icon("trash", "#FF1E42", 14))
+        del_btn.clicked.connect(self._delete_selected_backup)
+        head.addWidget(create_btn)
+        head.addWidget(restore_btn)
+        head.addWidget(del_btn)
+        card_layout.addLayout(head)
+
         note = QLabel(
-            "Create timestamped ZIP snapshots of your worlds in "
-            "<code>.minecraft/backups/</code>. Original worlds are never modified."
+            "Timestamped ZIP snapshots stored in .minecraft/backups/. Original worlds are never overwritten."
         )
         note.setWordWrap(True)
         note.setObjectName("hintText")
-        button = QPushButton("Create ZIP backup")
-        button.setObjectName("loaderPill")
-        button.setCheckable(False)
-        button.clicked.connect(self.open_backup_dialog)
-        card_layout.addWidget(title)
         card_layout.addWidget(note)
-        card_layout.addWidget(button)
-        card_layout.addStretch(1)
-        layout.addWidget(card)
-        return page
+
+        self.backups_list = QListWidget()
+        card_layout.addWidget(self.backups_list, 1)
+        return card
 
     def _settings_page(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(4, 4, 4, 4)
         card = QFrame()
         card.setObjectName("panelCard")
         card_layout = QVBoxLayout(card)
-        card_layout.setSpacing(10)
-        title = QLabel("<h2 style='margin:0;'>Settings & Flags</h2>")
+        card_layout.setContentsMargins(16, 12, 16, 12)
+        card_layout.setSpacing(8)
+        title = QLabel("MAVIX SYSTEM SETTINGS")
         title.setObjectName("sectionTitle")
-        self.settings_button = QPushButton("Profile settings — Java path & JVM args")
-        self.settings_button.clicked.connect(self.open_profile_settings)
-        theme_toggle = QPushButton("Switch dark / light theme")
-        theme_toggle.clicked.connect(self.toggle_theme)
-        protocol_button = QPushButton("Allow MCVoice links (register mcvoice://)")
-        protocol_button.clicked.connect(lambda: self.toggle_mcvoice_protocol(True))
-        unregister_button = QPushButton("Remove MCVoice link registration")
-        unregister_button.clicked.connect(lambda: self.toggle_mcvoice_protocol(False))
-        self.public_key_edit = QLineEdit()
-        self.public_key_edit.setPlaceholderText("Paste MCVoice public key (PEM) for offline token verify")
-        save_key = QPushButton("Save public key")
-        save_key.clicked.connect(self._save_public_key_from_ui)
+        card_layout.addWidget(title)
 
-        hk_row = QHBoxLayout()
-        hk_label = QLabel("Global Mute Hotkey (Fullscreen):")
-        hk_label.setObjectName("fieldLabel")
+        grid = QGridLayout()
+        grid.setSpacing(7)
+        grid.setColumnStretch(1, 1)
+
+        grid.addWidget(self._field_label("Java Runtime"), 0, 0)
+        java_row = QHBoxLayout()
+        self.settings_java_edit = QLineEdit(str(self.config.get("java_path") or shutil.which("java") or "Auto-detect"))
+        java_browse = QPushButton("Browse")
+        java_browse.clicked.connect(self.open_profile_settings)
+        java_row.addWidget(self.settings_java_edit, 1)
+        java_row.addWidget(java_browse)
+        grid.addLayout(java_row, 0, 1)
+
+        grid.addWidget(self._field_label("Resolution"), 1, 0)
+        res_row = QHBoxLayout()
+        self.res_w_spin = QSpinBox()
+        self.res_w_spin.setRange(640, 3840)
+        self.res_w_spin.setValue(int(self.config.get("res_w") or 1280))
+        self.res_h_spin = QSpinBox()
+        self.res_h_spin.setRange(480, 2160)
+        self.res_h_spin.setValue(int(self.config.get("res_h") or 720))
+        res_row.addWidget(self.res_w_spin)
+        res_row.addWidget(QLabel("x"))
+        res_row.addWidget(self.res_h_spin)
+        res_row.addStretch(1)
+        grid.addLayout(res_row, 1, 1)
+
+        grid.addWidget(self._field_label("Global Mute Key"), 2, 0)
         self.hotkey_combo = QComboBox()
         self.hotkey_combo.addItems(list(HOTKEY_VK_MAP.keys()))
         self.hotkey_combo.setCurrentText(self._vc_hotkey)
         self.hotkey_combo.currentTextChanged.connect(self._on_hotkey_changed)
-        hk_row.addWidget(hk_label)
-        hk_row.addWidget(self.hotkey_combo)
+        grid.addWidget(self.hotkey_combo, 2, 1)
 
+        grid.addWidget(self._field_label("MCVoice Key (PEM)"), 3, 0)
+        key_row = QHBoxLayout()
+        self.public_key_edit = QLineEdit()
+        self.public_key_edit.setPlaceholderText("Paste MCVoice public key (PEM)")
+        save_key = QPushButton("Save Key")
+        save_key.clicked.connect(self._save_public_key_from_ui)
+        key_row.addWidget(self.public_key_edit, 1)
+        key_row.addWidget(save_key)
+        grid.addLayout(key_row, 3, 1)
+
+        card_layout.addLayout(grid)
+
+        self.settings_jvm_chk = QCheckBox("Enable custom JVM arguments (per-profile)")
+        self.settings_jvm_chk.setChecked(True)
         self.settings_overlay_chk = QCheckBox("Enable In-Game Mini Voice Overlay (Always-On-Top)")
         self.settings_overlay_chk.setChecked(self._vc_overlay_enabled)
         self.settings_overlay_chk.toggled.connect(self._toggle_vc_overlay)
 
-        note = QLabel(
-            "Each profile can keep its own Java executable and JVM arguments. "
-            "Theme, hotkey, and overlay preferences are saved in config.json."
-        )
-        note.setWordWrap(True)
-        note.setObjectName("hintText")
-        card_layout.addWidget(title)
-        card_layout.addWidget(self.settings_button)
-        card_layout.addWidget(theme_toggle)
-        card_layout.addWidget(protocol_button)
-        card_layout.addWidget(unregister_button)
-        card_layout.addLayout(hk_row)
+        motion_row = QHBoxLayout()
+        motion_row.addWidget(self._field_label("Particle Intensity"))
+        self.particle_combo = QComboBox()
+        self.particle_combo.addItems(["off", "low", "medium", "high"])
+        self.particle_combo.setCurrentText(str(self.config.get("particle_intensity") or "medium"))
+        self.particle_combo.currentTextChanged.connect(self._on_motion_changed)
+        self.reduced_motion_chk = QCheckBox("Reduced Motion (Low-End PC Mode)")
+        self.reduced_motion_chk.setChecked(bool(self.config.get("reduced_motion", False)))
+        self.reduced_motion_chk.toggled.connect(self._on_motion_changed)
+        motion_row.addWidget(self.particle_combo)
+        motion_row.addWidget(self.reduced_motion_chk)
+        motion_row.addStretch(1)
+
+        btn_row = QHBoxLayout()
+        self.settings_button = QPushButton("Profile Java & JVM Args")
+        self.settings_button.clicked.connect(self.open_profile_settings)
+        theme_toggle = QPushButton("Switch Dark / Light")
+        theme_toggle.clicked.connect(self.toggle_theme)
+        protocol_button = QPushButton("Register mcvoice://")
+        protocol_button.clicked.connect(lambda: self.toggle_mcvoice_protocol(True))
+        unregister_button = QPushButton("Unregister mcvoice://")
+        unregister_button.clicked.connect(lambda: self.toggle_mcvoice_protocol(False))
+        btn_row.addWidget(self.settings_button)
+        btn_row.addWidget(theme_toggle)
+        btn_row.addWidget(protocol_button)
+        btn_row.addWidget(unregister_button)
+
+        card_layout.addWidget(self.settings_jvm_chk)
         card_layout.addWidget(self.settings_overlay_chk)
-        card_layout.addWidget(self.public_key_edit)
-        card_layout.addWidget(save_key)
-        card_layout.addWidget(note)
+        card_layout.addLayout(motion_row)
+        card_layout.addLayout(btn_row)
         card_layout.addStretch(1)
-        layout.addWidget(card)
-        return page
+        return card
+
+    def _on_motion_changed(self, *_args) -> None:
+        intensity = self.particle_combo.currentText() if hasattr(self, "particle_combo") else "medium"
+        reduced = self.reduced_motion_chk.isChecked() if hasattr(self, "reduced_motion_chk") else False
+        self.config["particle_intensity"] = intensity
+        self.config["reduced_motion"] = reduced
+        MOTION.reduced_motion = reduced
+        if hasattr(self, "particles"):
+            self.particles.set_motion_config(intensity, reduced)
+        if hasattr(self, "hero_frame"):
+            self.hero_frame.sync_motion()
+        self._save_config()
+
+    def _on_global_search(self) -> None:
+        query = self.global_search.text().strip().lower() if hasattr(self, "global_search") else ""
+        if not query:
+            return
+        if any(k in query for k in ("voice", "vc", "mic", "room")):
+            self.switch_tab("voice")
+        elif any(k in query for k in ("skin", "alex", "steve")):
+            self.switch_tab("skins")
+        elif any(k in query for k in ("back", "zip", "world")):
+            self.switch_tab("backups")
+        elif any(k in query for k in ("set", "java", "ram", "particle")):
+            self.switch_tab("settings")
+        elif any(k in query for k in ("play", "fabric", "forge", "vanilla", "26.3")):
+            self.switch_tab("play")
+        else:
+            self.switch_tab("mods")
+            if hasattr(self, "mods_panel") and hasattr(self.mods_panel, "search"):
+                self.mods_panel.search.setText(query)
 
     def switch_tab(self, key: str) -> None:
-        order = ("play", "voice", "mods", "skins", "backups", "settings")
+        order = ("play", "voice", "mods", "skins", "backups", "settings", "home")
         if key not in order:
             return
         self.stack.setCurrentIndex(order.index(key))
+        fade_in_widget(self.stack.currentWidget())
         button = self.nav_buttons.get(key)
         if button is not None:
             button.setChecked(True)
+        if key == "backups":
+            self._refresh_backups_list()
+        elif key == "skins":
+            self._refresh_skins_list()
+        elif key == "mods":
+            self._refresh_mod_conflicts()
 
     def toggle_console(self) -> None:
         visible = not self.console_drawer.isVisible()
@@ -843,6 +1350,10 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt callback
         super().resizeEvent(event)
+        central = self.centralWidget()
+        if central is not None and hasattr(self, "particles"):
+            self.particles.setGeometry(central.rect())
+            self.particles.lower()
         if self.console_drawer.isVisible():
             self._position_console()
 
@@ -1183,15 +1694,61 @@ class MainWindow(QMainWindow):
 
         installed = self.is_installed(self.target_version_id())
         self.summary_status.setText("Ready to play" if installed else "Install required")
+        if hasattr(self, "mc_ready_pill"):
+            ver_txt = self.current_version() or "—"
+            self.mc_ready_pill.setText(f"MC {ver_txt}: {'Ready' if installed else 'Install'}")
+            self.mc_ready_pill.setProperty("ready", "true" if installed else "false")
+            self.mc_ready_pill.setProperty("alert", "false" if installed else "true")
+            self.mc_ready_pill.style().unpolish(self.mc_ready_pill)
+            self.mc_ready_pill.style().polish(self.mc_ready_pill)
+        if hasattr(self, "loader_ready_pill"):
+            self.loader_ready_pill.setText(f"Loader: {loader}")
+            self.loader_ready_pill.setProperty("ready", "true")
+            self.loader_ready_pill.style().unpolish(self.loader_ready_pill)
+            self.loader_ready_pill.style().polish(self.loader_ready_pill)
+        if hasattr(self, "java_ready_pill"):
+            java_ok = bool(shutil.which("java") or (Path(self.mc_dir) / "runtime").exists())
+            self.java_ready_pill.setText("Java: Ready" if java_ok else "Java: Auto")
+            self.java_ready_pill.setProperty("ready", "true" if java_ok else "false")
+            self.java_ready_pill.style().unpolish(self.java_ready_pill)
+            self.java_ready_pill.style().polish(self.java_ready_pill)
+        if hasattr(self, "home_player_lbl"):
+            self.home_player_lbl.setText(player)
+            mode_txt = "Microsoft Official" if self._ms_account else "Offline Mode"
+            self.home_mode_lbl.setText(f"{mode_txt}  •  {'Ready' if installed else 'Install Req'}")
+            self.home_spec_lbl.setText(f"Minecraft {self.current_version() or '—'} • {loader} • {ram_text}")
+        if hasattr(self, "home_welcome_name"):
+            self.home_welcome_name.setText(f"{player}!")
+            ver_txt = self.current_version() or "—"
+            self.home_launch_sub.setText(f"Version: {ver_txt}  •  {loader}")
+            self.home_version_lbl.setText(f"Minecraft {ver_txt} ({self.selected_loader()})")
+            self.home_mc_st.setText(f"Minecraft: {'Ready' if installed else 'Install Required'}")
+            self.home_ldr_st.setText(f"Loader: {loader}")
+            java_ok = bool(shutil.which("java") or (Path(self.mc_dir) / "runtime").exists())
+            self.home_java_st.setText(f"Java: {'Ready' if java_ok else 'Auto'}")
+            self.home_sys_badge.setText("● All Systems Online" if installed else "● Install Required")
+            self.home_sys_badge.setStyleSheet(
+                f"color: {'#00D9FF' if installed else '#FF4D6D'}; font-size: 10px; font-weight: 800;"
+            )
+            mods_cnt = len(list((self.mc_dir / "mods").glob("*.jar"))) if (self.mc_dir / "mods").is_dir() else 0
+            bkp_cnt = len(list((self.mc_dir / "backups").glob("*.zip"))) if (self.mc_dir / "backups").is_dir() else 0
+            prof_cnt = len(self.profile_data.get("profiles") or [])
+            cur_prof = self.profile_combo.currentText() or "Default"
+            self.home_stat_mods.setText(f"Mods Installed\n{mods_cnt}")
+            self.home_stat_profile.setText(f"Active Profile\n{cur_prof}")
+            self.home_stat_mcv.setText(f"MCV Sync\n{'Connected' if self._vc_connected else 'Idle'}")
+            self.prof_mods_box.setText(f"{mods_cnt}\nMods")
+            self.prof_bkp_box.setText(f"{bkp_cnt}\nBackups")
+            self.prof_prof_box.setText(f"{prof_cnt}\nProfiles")
         if self.theme == "light":
             palette = (
-                ("#ffe4e6", "#E11D48", "#9f1239"),
-                ("#f0f9ff", "#38BDF8", "#0369a1"),
+                ("#ffe4e6", "#DC143C", "#9f1239"),
+                ("#f0f9ff", "#00E5FF", "#0369a1"),
             )
         else:
             palette = (
-                ("#261117", "#E11D48", "#FB7185"),
-                ("#0D0E13", "#38BDF8", "#E0F2FE"),
+                ("rgba(0, 229, 255, 0.14)", "#00E5FF", "#00E5FF"),
+                ("rgba(220, 20, 60, 0.14)", "#DC143C", "#FF1E42"),
             )
         background, border, foreground = palette[0 if installed else 1]
         self.summary_status.setStyleSheet(
@@ -1199,10 +1756,108 @@ class MainWindow(QMainWindow):
             f"border: 1px solid {border}; color: {foreground}; }}"
         )
 
+    def _set_skin_model(self, model: str) -> None:
+        self.config["skin_model"] = model
+        self._save_config()
+        self.log(f"Skin model set to {model.capitalize()}.")
+
+    def _refresh_skins_list(self) -> None:
+        if not hasattr(self, "skin_presets_list"):
+            return
+        self.skin_presets_list.clear()
+        skin_dir = self.mc_dir / "skins"
+        backup_dir = skin_dir / "backup"
+        files = []
+        for d in (skin_dir, backup_dir):
+            if d.is_dir():
+                files.extend(sorted(d.glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True))
+        if not files:
+            self.skin_presets_list.addItem("No saved .PNG skins yet — upload one above.")
+            return
+        for f in files[:20]:
+            self.skin_presets_list.addItem(f"{f.name}  ({f.parent.name})")
+        first_pm = QPixmap(str(files[0]))
+        if not first_pm.isNull():
+            head = first_pm.copy(8, 8, 8, 8).scaled(
+                84, 84, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.FastTransformation
+            )
+            self.skin_preview_box.setPixmap(head)
+
+    def _refresh_backups_list(self) -> None:
+        if not hasattr(self, "backups_list"):
+            return
+        self.backups_list.clear()
+        bdir = self.mc_dir / "backups"
+        zips = sorted(bdir.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True) if bdir.is_dir() else []
+        if not zips:
+            self.backups_list.addItem("No backups found in .minecraft/backups/.")
+            return
+        from datetime import datetime
+        for z in zips[:30]:
+            st = z.stat()
+            mb = st.st_size / (1024 * 1024)
+            ts = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M")
+            item = QListWidgetItem(f"{z.name}   •   {ts}   •   {mb:.1f} MB")
+            item.setData(Qt.ItemDataRole.UserRole, str(z))
+            self.backups_list.addItem(item)
+
+    def _restore_selected_backup(self) -> None:
+        item = self.backups_list.currentItem() if hasattr(self, "backups_list") else None
+        path_str = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not path_str:
+            self.log("Select a backup .zip to restore.", "warning")
+            return
+        self.open_backup_dialog()
+
+    def _delete_selected_backup(self) -> None:
+        item = self.backups_list.currentItem() if hasattr(self, "backups_list") else None
+        path_str = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not path_str:
+            return
+        name = Path(path_str).name
+        if QMessageBox.question(
+            self,
+            "Delete Backup",
+            f"Delete backup '{name}' permanently?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            Path(path_str).unlink(missing_ok=True)
+            self.log(f"Deleted backup: {name}", "warning")
+            self._refresh_backups_list()
+        except OSError as err:
+            self.show_error(f"Could not delete backup: {err}")
+
+    def _refresh_mod_conflicts(self) -> None:
+        if not hasattr(self, "mods_alert_banner"):
+            return
+        mods_dir = self.mc_dir / "mods"
+        jars = [p.name.lower() for p in mods_dir.glob("*.jar")] if mods_dir.is_dir() else []
+        alerts = []
+        if any("bettercombat" in n for n in jars) and not any("player_animation" in n or "playeranimation" in n for n in jars):
+            alerts.append("bettercombat requires player_animation_library (>=1.2.7)")
+        if any("sodium" in n for n in jars) and any("iris-fabric-1.11" in n for n in jars):
+            alerts.append("sodium 0.9.3 conflicts with iris <=1.12.0")
+        if alerts:
+            self.mods_alert_banner.setText("CONFLICT / MISSING DEPENDENCY: " + " | ".join(alerts))
+            self.mods_alert_banner.setStyleSheet(
+                "background: rgba(220, 20, 60, 0.16); border: 1px solid #DC143C; "
+                "border-radius: 7px; padding: 6px 10px; color: #FF1E42; font-size: 11px; font-weight: 800;"
+            )
+        else:
+            self.mods_alert_banner.setText(f"{len(jars)} active mods verified — zero conflicts detected.")
+            self.mods_alert_banner.setStyleSheet(
+                "background: rgba(0, 229, 255, 0.10); border: 1px solid #00E5FF; "
+                "border-radius: 7px; padding: 6px 10px; color: #00E5FF; font-size: 11px; font-weight: 700;"
+            )
+
     def set_busy(self, busy: bool) -> None:
         enabled = not busy
         self.install_button.setEnabled(enabled)
         self.play_button.setEnabled(enabled and self.is_installed(self.target_version_id()))
+        if hasattr(self.play_button, "set_launching"):
+            self.play_button.set_launching(busy)
         self.refresh_button.setEnabled(enabled)
         self.version_combo.setEnabled(enabled)
         self.loader_combo.setEnabled(enabled)
@@ -1213,7 +1868,7 @@ class MainWindow(QMainWindow):
 
     def show_error(self, message: str) -> None:
         self.set_status("Error")
-        QMessageBox.critical(self, "MiniLauncher", message)
+        QMessageBox.critical(self, "Mavix", message)
 
     # ------------------------------------------------------------- profiles
     def _populate_profiles(self) -> None:

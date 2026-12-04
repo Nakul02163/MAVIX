@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to MiniLauncher are documented here.
+All notable changes to Mavix are documented here.
 
 ## [Unreleased]
 
@@ -23,7 +23,7 @@ All notable changes to MiniLauncher are documented here.
 - Multiple profiles with per-profile version, loader, loader version and RAM
 - Mods manager with safe `.jar` ↔ `.jar.disabled` toggling (never deletes files)
 - Dark, responsive-themed PyQt6 UI with launch summary, colored console and status indicator
-- GitHub Actions workflow to build `MiniLauncher.exe` for free
+- GitHub Actions workflow to build `Mavix.exe` for free
 - GitHub Pages website with features, quick start, FAQ and privacy policy
 - Privacy-first network allowlist: Mojang, Minecraft, Fabric and Forge hosts only
 

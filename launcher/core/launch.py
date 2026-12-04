@@ -121,7 +121,7 @@ def build_command(
         "classpath_separator": os.pathsep,
         "natives_directory": str(natives_dir),
         "library_directory": str(libraries_dir(mc_dir)),
-        "launcher_name": "MiniLauncher",
+        "launcher_name": "Mavix",
         "launcher_version": "0.1",
         "auth_player_name": username,
         "auth_uuid": auth_uuid.strip() or offline_uuid(username),

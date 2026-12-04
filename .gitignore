@@ -42,10 +42,28 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Local user data / downloaded game cache (never commit)
+.fabric/
+config/
+data/
+debug/
+downloads/
+shaderpacks/
+usercache.json
+command_history.txt
+options.txt
+servers.dat
+servers.dat_old
+bloodline-client-mod/.toolchain/
+
 # Temporary preview captures
 ui-preview*.png
 
-assets/
+# Minecraft cache dirs only — do NOT ignore the launcher's own assets folder,
+# otherwise assets/icon.ico never reaches the repository / CI checkout.
+assets/indexes/
+assets/objects/
+assets/skins/
 libraries/
 versions/
 logs/

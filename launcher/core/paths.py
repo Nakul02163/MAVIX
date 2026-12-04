@@ -24,6 +24,8 @@ def game_dir() -> Path:
 def config_dir() -> Path:
     """Stable directory for launcher settings (works for a frozen .exe too)."""
     if getattr(sys, "frozen", False):
+        # Legacy folder name kept on purpose so existing user settings are
+        # never orphaned by the Mavix rebrand. Do not rename this directory.
         base = Path(os.environ.get("APPDATA") or Path.home()) / "MiniLauncher"
     else:
         base = Path(__file__).resolve().parents[2]
