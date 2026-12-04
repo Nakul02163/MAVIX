@@ -121,3 +121,5 @@ launcher/
 website/            - GitHub Pages static site
 .github/workflows/  - build.yml + deploy-pages.yml
 ```
+## Code Signing
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
