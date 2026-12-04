@@ -67,7 +67,9 @@ from .icons import svg_icon
 from .mods_dialog import ModsDialog
 from .motion import (
     MOTION,
+    CyberGlassCard,
     HeroBannerFrame,
+    LaunchGlowCard,
     MavixLaunchButton,
     fade_in_widget,
     install_button_motion,
@@ -369,23 +371,21 @@ class MainWindow(QMainWindow):
         body.addWidget(self.stack, 1)
         root.addLayout(body, 1)
 
-        # ---------------- Bottom Progress & Launch Bar ----------------
-        bottom = QHBoxLayout()
-        bottom.setSpacing(10)
+        # ---------------- Bottom Compact Gaming Dock ----------------
+        bottom_dock = QFrame()
+        bottom_dock.setObjectName("bottomDock")
+        bottom = QHBoxLayout(bottom_dock)
+        bottom.setContentsMargins(14, 8, 14, 8)
+        bottom.setSpacing(12)
 
         grass_lbl = QLabel()
         grass_pm = QPixmap(str(bundle_asset("static/brand/grass_block.png")))
         if not grass_pm.isNull():
-            grass_lbl.setPixmap(grass_pm.scaled(30, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            grass_lbl.setPixmap(grass_pm.scaled(26, 26, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         bottom.addWidget(grass_lbl)
 
-        self.play_button = MavixLaunchButton("▶  LAUNCH MINECRAFT")
-        self.play_button.setFixedHeight(42)
-        self.play_button.setMinimumWidth(175)
-        bottom.addWidget(self.play_button)
-
         mid_col = QVBoxLayout()
-        mid_col.setSpacing(4)
+        mid_col.setSpacing(5)
         status_row = QHBoxLayout()
         status_row.setSpacing(6)
         self.player_line = QLabel("Player")
@@ -416,14 +416,16 @@ class MainWindow(QMainWindow):
 
         self.open_folder_bar_btn = QPushButton("Open Folder")
         self.open_folder_bar_btn.setObjectName("iconButton")
+        self.open_folder_bar_btn.setIcon(svg_icon("folder", "#00D9FF", 14))
         self.open_folder_bar_btn.clicked.connect(self.open_folder)
         bottom.addWidget(self.open_folder_bar_btn)
 
         self.console_button = QPushButton("Console")
         self.console_button.setObjectName("iconButton")
+        self.console_button.setIcon(svg_icon("terminal", "#CBD5E1", 14))
         self.console_button.clicked.connect(self.toggle_console)
         bottom.addWidget(self.console_button)
-        root.addLayout(bottom)
+        root.addWidget(bottom_dock)
 
         # ---------------- console drawer (overlay) ----------------
         self.console_drawer = QFrame(central)
@@ -592,9 +594,13 @@ class MainWindow(QMainWindow):
 
         action_row = QHBoxLayout()
         action_row.setSpacing(8)
+        self.play_button = MavixLaunchButton("▶  LAUNCH MINECRAFT")
+        self.play_button.setFixedHeight(38)
+        self.play_button.setMinimumWidth(185)
         self.install_button = QPushButton("Install / Update")
         self.stop_button = QPushButton("Stop")
         self.stop_button.setEnabled(False)
+        action_row.addWidget(self.play_button)
         action_row.addWidget(self.install_button)
         action_row.addWidget(self.stop_button)
         action_row.addStretch(1)
@@ -801,23 +807,29 @@ class MainWindow(QMainWindow):
 
         # -------- Row 1: Cinematic Hero Banner (with hero_banner.png) --------
         hero_bg = bundle_asset("static/brand/hero_banner.png")
-        self.hero_frame = HeroBannerFrame(str(hero_bg) if hero_bg.is_file() else "", self)
+        cape_logo = bundle_asset("static/brand/m_shield_logo.png")
+        self.hero_frame = HeroBannerFrame(
+            str(hero_bg) if hero_bg.is_file() else "",
+            str(cape_logo) if cape_logo.is_file() else "",
+            self,
+        )
         hero_frame = self.hero_frame
-        hero_frame.setMinimumHeight(168)
-        hero_frame.setMaximumHeight(196)
+        hero_frame.setMinimumHeight(218)
+        hero_frame.setMaximumHeight(242)
         hl = QVBoxLayout(hero_frame)
-        hl.setContentsMargins(20, 14, 20, 14)
+        hl.setContentsMargins(24, 18, 24, 16)
         hl.setSpacing(4)
 
         wb = QLabel("WELCOME BACK,")
-        wb.setStyleSheet("color: #E2E8F0; font-size: 13px; font-weight: 800; letter-spacing: 1.4px;")
+        wb.setStyleSheet("color: #FDA4AF; font-size: 12px; font-weight: 800; letter-spacing: 1.8px;")
         self.home_welcome_name = QLabel("Player!")
-        self.home_welcome_name.setStyleSheet("color: #FFFFFF; font-size: 28px; font-weight: 900;")
+        self.home_welcome_name.setStyleSheet("color: #FFFFFF; font-size: 30px; font-weight: 900;")
         sub = QLabel("Ready to conquer new worlds?")
         sub.setStyleSheet("color: #CBD5E1; font-size: 12px; font-weight: 600;")
         hl.addWidget(wb)
         hl.addWidget(self.home_welcome_name)
         hl.addWidget(sub)
+        hl.addSpacing(10)
         hl.addStretch(1)
 
         stat_row = QHBoxLayout()
@@ -827,8 +839,8 @@ class MainWindow(QMainWindow):
         self.home_stat_mcv = QLabel("MCV Sync\nIdle")
         for chip in (self.home_stat_mods, self.home_stat_profile, self.home_stat_mcv):
             chip.setStyleSheet(
-                "background: rgba(10, 11, 18, 205); border: 1px solid rgba(255, 255, 255, 0.16); "
-                "border-radius: 9px; padding: 6px 12px; color: #F8FAFC; font-size: 11px; font-weight: 800;"
+                "background: rgba(12, 13, 22, 185); border: 1px solid rgba(255, 255, 255, 0.14); "
+                "border-radius: 10px; padding: 6px 14px; color: #F8FAFC; font-size: 11px; font-weight: 800;"
             )
             stat_row.addWidget(chip)
         stat_row.addStretch(1)
@@ -839,39 +851,38 @@ class MainWindow(QMainWindow):
         row2 = QHBoxLayout()
         row2.setSpacing(10)
 
-        launch_card = QFrame()
-        launch_card.setObjectName("launchGlowCard")
+        launch_card = LaunchGlowCard(self)
         ll = QHBoxLayout(launch_card)
-        ll.setContentsMargins(14, 12, 14, 12)
-        ll.setSpacing(12)
+        ll.setContentsMargins(16, 14, 16, 14)
+        ll.setSpacing(14)
         g_lbl = QLabel()
         g_pm = QPixmap(str(bundle_asset("static/brand/grass_block.png")))
         if not g_pm.isNull():
-            g_lbl.setPixmap(g_pm.scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            g_lbl.setPixmap(g_pm.scaled(56, 56, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         ll.addWidget(g_lbl)
         lcol = QVBoxLayout()
-        lcol.setSpacing(3)
+        lcol.setSpacing(4)
         lt = QLabel("LAUNCH MINECRAFT")
-        lt.setStyleSheet("color: #FFFFFF; font-size: 16px; font-weight: 900; letter-spacing: 0.6px;")
+        lt.setStyleSheet("color: #FFFFFF; font-size: 17px; font-weight: 900; letter-spacing: 0.7px;")
         self.home_launch_sub = QLabel("Version: —  •  Vanilla")
-        self.home_launch_sub.setStyleSheet("color: #FDA4AF; font-size: 11px; font-weight: 700;")
+        self.home_launch_sub.setStyleSheet("color: #FECDD3; font-size: 11px; font-weight: 700;")
         lcol.addWidget(lt)
         lcol.addWidget(self.home_launch_sub)
         ll.addLayout(lcol, 1)
         self.home_launch_btn = QPushButton()
-        self.home_launch_btn.setIcon(svg_icon("chevron-right", "#FFFFFF", 18))
-        self.home_launch_btn.setFixedSize(36, 36)
+        self.home_launch_btn.setIcon(svg_icon("chevron-right", "#FFFFFF", 20))
+        self.home_launch_btn.setFixedSize(42, 42)
         self.home_launch_btn.setStyleSheet(
-            "QPushButton { background: rgba(255, 23, 68, 0.35); border: 1px solid #FF1744; border-radius: 18px; }"
-            "QPushButton:hover { background: #FF1744; }"
+            "QPushButton { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #FF1744, stop:1 #D500F9); "
+            "border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 21px; }"
+            "QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #FF4066, stop:1 #E040FB); }"
         )
         self.home_launch_btn.setToolTip("Launch Minecraft")
         self.home_launch_btn.clicked.connect(self.play)
         ll.addWidget(self.home_launch_btn)
         row2.addWidget(launch_card, 4)
 
-        qv_card = QFrame()
-        qv_card.setObjectName("panelCard")
+        qv_card = CyberGlassCard("magenta", self)
         ql = QVBoxLayout(qv_card)
         ql.setContentsMargins(12, 10, 12, 10)
         ql.setSpacing(6)
@@ -898,8 +909,7 @@ class MainWindow(QMainWindow):
         ql.addLayout(q_loaders)
         row2.addWidget(qv_card, 3)
 
-        st_card = QFrame()
-        st_card.setObjectName("cyanCard")
+        st_card = CyberGlassCard("cyan", self)
         sl = QVBoxLayout(st_card)
         sl.setContentsMargins(12, 10, 12, 10)
         sl.setSpacing(5)
@@ -927,8 +937,7 @@ class MainWindow(QMainWindow):
         row3 = QHBoxLayout()
         row3.setSpacing(10)
 
-        news_card = QFrame()
-        news_card.setObjectName("panelCard")
+        news_card = CyberGlassCard("crimson", self)
         nl = QVBoxLayout(news_card)
         nl.setContentsMargins(12, 10, 12, 10)
         nl.setSpacing(6)
@@ -956,12 +965,25 @@ class MainWindow(QMainWindow):
         nl.addLayout(nh)
 
         nb_row = QHBoxLayout()
-        nb_row.setSpacing(10)
+        nb_row.setSpacing(12)
         news_img = QLabel()
-        news_img.setFixedSize(128, 76)
+        news_img.setFixedSize(148, 86)
+        news_img.setStyleSheet("background: transparent;")
         npix = QPixmap(str(bundle_asset("static/brand/news_banner.png")))
         if not npix.isNull():
-            news_img.setPixmap(npix.scaled(128, 76, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation))
+            from PyQt6.QtGui import QPainter, QPainterPath
+
+            scaled = npix.scaled(148, 86, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+            rounded = QPixmap(148, 86)
+            rounded.fill(Qt.GlobalColor.transparent)
+            p = QPainter(rounded)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            clip = QPainterPath()
+            clip.addRoundedRect(0.0, 0.0, 148.0, 86.0, 10.0, 10.0)
+            p.setClipPath(clip)
+            p.drawPixmap(0, 0, scaled)
+            p.end()
+            news_img.setPixmap(rounded)
         nb_row.addWidget(news_img)
         ncol = QVBoxLayout()
         ncol.setSpacing(3)
@@ -981,8 +1003,7 @@ class MainWindow(QMainWindow):
         nl.addLayout(nb_row, 1)
         row3.addWidget(news_card, 4)
 
-        prof_card = QFrame()
-        prof_card.setObjectName("panelCard")
+        prof_card = CyberGlassCard("cyan", self)
         pl = QVBoxLayout(prof_card)
         pl.setContentsMargins(12, 10, 12, 10)
         pl.setSpacing(8)
@@ -1020,8 +1041,7 @@ class MainWindow(QMainWindow):
         pl.addLayout(pstats, 1)
         row3.addWidget(prof_card, 3)
 
-        qa_card = QFrame()
-        qa_card.setObjectName("panelCard")
+        qa_card = CyberGlassCard("cyan", self)
         qal = QVBoxLayout(qa_card)
         qal.setContentsMargins(12, 10, 12, 10)
         qal.setSpacing(6)
@@ -1664,6 +1684,8 @@ class MainWindow(QMainWindow):
         ready = bool(self.loader_version_combo.currentText()) if needs_version else True
         installed = ready and self.is_installed(self.target_version_id())
         self.play_button.setEnabled(installed)
+        if hasattr(self, "home_launch_btn"):
+            self.home_launch_btn.setEnabled(installed)
         self._refresh_summary()
 
     def _refresh_summary(self) -> None:
@@ -1855,7 +1877,10 @@ class MainWindow(QMainWindow):
     def set_busy(self, busy: bool) -> None:
         enabled = not busy
         self.install_button.setEnabled(enabled)
-        self.play_button.setEnabled(enabled and self.is_installed(self.target_version_id()))
+        can_play = enabled and self.is_installed(self.target_version_id())
+        self.play_button.setEnabled(can_play)
+        if hasattr(self, "home_launch_btn"):
+            self.home_launch_btn.setEnabled(can_play)
         if hasattr(self.play_button, "set_launching"):
             self.play_button.set_launching(busy)
         self.refresh_button.setEnabled(enabled)

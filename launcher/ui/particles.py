@@ -1,4 +1,4 @@
-"""Lightweight cyberpunk ambient particle overlay for Mavix (low-CPU, pauses when minimized)."""
+"""Rich lightweight Canvas-style 2D particle system for MAVIX (crimson, magenta, cyan)."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ from PyQt6.QtWidgets import QWidget
 
 INTENSITY_COUNTS = {
     "off": 0,
-    "low": 14,
-    "medium": 26,
-    "high": 42,
+    "low": 24,
+    "medium": 52,
+    "high": 85,
 }
 
 _PALETTE = (
@@ -27,22 +27,23 @@ _PALETTE = (
 
 
 class _Particle:
-    __slots__ = ("x", "y", "vx", "vy", "r", "color", "alpha", "phase", "spark")
+    __slots__ = ("x", "y", "vx", "vy", "r", "color", "alpha", "phase", "spark", "speed")
 
     def __init__(self, w: int, h: int, rng: random.Random) -> None:
         self.x = rng.uniform(0.0, max(1.0, float(w)))
         self.y = rng.uniform(0.0, max(1.0, float(h)))
-        self.vx = rng.uniform(-0.22, 0.22)
-        self.vy = rng.uniform(-0.45, -0.10)
-        self.spark = rng.random() < 0.16
-        self.r = rng.uniform(1.8, 3.2) if self.spark else rng.uniform(1.0, 2.2)
+        self.speed = rng.uniform(0.55, 1.45)
+        self.vx = rng.uniform(-0.28, 0.28) * self.speed
+        self.vy = rng.uniform(-0.55, -0.14) * self.speed
+        self.spark = rng.random() < 0.24
+        self.r = rng.uniform(2.2, 3.8) if self.spark else rng.uniform(1.1, 2.4)
         self.color = rng.choice(_PALETTE)
-        self.alpha = rng.randint(95, 195) if self.spark else rng.randint(45, 115)
+        self.alpha = rng.randint(135, 230) if self.spark else rng.randint(65, 140)
         self.phase = rng.uniform(0.0, math.tau)
 
 
 class ParticleOverlay(QWidget):
-    """Non-intrusive background particle canvas behind Mavix UI cards."""
+    """Non-intrusive background particle canvas behind MAVIX UI elements."""
 
     def __init__(self, parent=None, intensity: str = "medium", reduced_motion: bool = False) -> None:
         super().__init__(parent)
@@ -54,7 +55,7 @@ class ParticleOverlay(QWidget):
         self._ambient_phase = 0.0
         self._particles: list[_Particle] = []
         self._timer = QTimer(self)
-        self._timer.setInterval(16 if self._intensity == "high" else 24)
+        self._timer.setInterval(16 if self._intensity == "high" else 22)
         self._timer.timeout.connect(self._step)
         self._sync_timer()
 
@@ -76,7 +77,7 @@ class ParticleOverlay(QWidget):
             self._timer.start()
 
     def _rebuild_particles(self) -> None:
-        target = 0 if self._reduced_motion else INTENSITY_COUNTS.get(self._intensity, 26)
+        target = 0 if self._reduced_motion else INTENSITY_COUNTS.get(self._intensity, 52)
         w, h = max(800, self.width()), max(600, self.height())
         if len(self._particles) < target:
             while len(self._particles) < target:
@@ -93,18 +94,18 @@ class ParticleOverlay(QWidget):
         if win is not None and (win.isMinimized() or not win.isVisible()):
             return
         w, h = max(1, self.width()), max(1, self.height())
-        self._ambient_phase = (self._ambient_phase + 0.015) % math.tau
+        self._ambient_phase = (self._ambient_phase + 0.018) % math.tau
         for p in self._particles:
-            p.x += p.vx + math.sin(self._ambient_phase + p.phase) * 0.08
+            p.x += p.vx + math.sin(self._ambient_phase + p.phase) * 0.12
             p.y += p.vy
-            p.phase += 0.04
-            if p.y < -8:
-                p.y = h + 6.0
+            p.phase += 0.05
+            if p.y < -10:
+                p.y = h + 8.0
                 p.x = self._rng.uniform(0.0, float(w))
-            if p.x < -8:
-                p.x = w + 6.0
-            elif p.x > w + 8:
-                p.x = -6.0
+            if p.x < -10:
+                p.x = w + 8.0
+            elif p.x > w + 10:
+                p.x = -8.0
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -112,16 +113,18 @@ class ParticleOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        # Subtle slow-moving ambient neon glow blobs
-        dx = math.sin(self._ambient_phase) * 38.0
-        g1 = QRadialGradient(QPointF(w * 0.16 + dx, h * 0.18), max(w, h) * 0.42)
-        g1.setColorAt(0.0, QColor(255, 23, 68, 28))
-        g1.setColorAt(0.55, QColor(213, 0, 249, 12))
+        # Layered red, purple and cyan ambient lighting
+        dx = math.sin(self._ambient_phase) * 46.0
+        dy = math.cos(self._ambient_phase * 0.7) * 24.0
+        g1 = QRadialGradient(QPointF(w * 0.14 + dx, h * 0.22 + dy), max(w, h) * 0.45)
+        g1.setColorAt(0.0, QColor(255, 23, 68, 46))
+        g1.setColorAt(0.5, QColor(213, 0, 249, 22))
         g1.setColorAt(1.0, QColor(7, 7, 11, 0))
         painter.fillRect(self.rect(), g1)
 
-        g2 = QRadialGradient(QPointF(w * 0.84 - dx, h * 0.78), max(w, h) * 0.38)
-        g2.setColorAt(0.0, QColor(0, 217, 255, 22))
+        g2 = QRadialGradient(QPointF(w * 0.85 - dx, h * 0.75 - dy), max(w, h) * 0.42)
+        g2.setColorAt(0.0, QColor(0, 217, 255, 36))
+        g2.setColorAt(0.55, QColor(213, 0, 249, 14))
         g2.setColorAt(1.0, QColor(7, 7, 11, 0))
         painter.fillRect(self.rect(), g2)
 
@@ -130,13 +133,15 @@ class ParticleOverlay(QWidget):
 
         painter.setPen(Qt.PenStyle.NoPen)
         for p in self._particles:
-            pulse = 0.72 + 0.28 * math.sin(p.phase)
-            a = max(12, min(230, int(p.alpha * pulse)))
+            pulse = 0.68 + 0.32 * math.sin(p.phase)
+            a = max(18, min(240, int(p.alpha * pulse)))
             col = QColor(p.color.red(), p.color.green(), p.color.blue(), a)
             if p.spark:
-                glow = QColor(p.color.red(), p.color.green(), p.color.blue(), a // 3)
-                painter.setBrush(glow)
-                painter.drawEllipse(QPointF(p.x, p.y), p.r * 2.3, p.r * 2.3)
+                halo = QRadialGradient(QPointF(p.x, p.y), p.r * 3.4)
+                halo.setColorAt(0.0, QColor(p.color.red(), p.color.green(), p.color.blue(), int(a * 0.55)))
+                halo.setColorAt(1.0, QColor(p.color.red(), p.color.green(), p.color.blue(), 0))
+                painter.setBrush(halo)
+                painter.drawEllipse(QPointF(p.x, p.y), p.r * 3.4, p.r * 3.4)
             painter.setBrush(col)
             painter.drawEllipse(QPointF(p.x, p.y), p.r, p.r)
         painter.end()

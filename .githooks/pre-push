@@ -1,0 +1,5 @@
+#!/bin/sh
+# Mavix pre-push guardrail: block pushes when build inputs or tests are broken.
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$ROOT/verify.ps1"
+exit $?

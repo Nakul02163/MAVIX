@@ -281,16 +281,21 @@ QSlider::handle:horizontal {
 QProgressBar {
     background: rgba(10, 11, 18, 220);
     border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 5px;
-    height: 10px;
+    border-radius: 4px;
+    height: 8px;
     text-align: center;
-    font-size: 10px;
+    font-size: 9px;
     color: #FFFFFF;
 }
 QProgressBar::chunk {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
                 stop:0 #FF1744, stop:0.55 #D500F9, stop:1 #00D9FF);
     border-radius: 4px;
+}
+QFrame#bottomDock {
+    background: rgba(13, 14, 22, 215);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 12px;
 }
 
 QPlainTextEdit {

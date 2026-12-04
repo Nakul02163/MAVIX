@@ -1,11 +1,10 @@
 # Mavix
 
 [![Build Windows exe](https://github.com/Nakul02163/MAVIX/actions/workflows/build.yml/badge.svg)](https://github.com/Nakul02163/MAVIX/actions/workflows/build.yml)
-[![Deploy website](https://github.com/Nakul02163/MAVIX/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Nakul02163/MAVIX/actions/workflows/deploy-pages.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078d6.svg)](https://github.com/Nakul02163/MAVIX/releases/latest)
 
-Chhota, khud ka Minecraft launcher — Python + PyQt6. Offline singleplayer ke saath Fabric aur Forge dono mod loaders support karta hai. Website: **[ghuduguu.github.io/minecraft-launcher](https://ghuduguu.github.io/minecraft-launcher/)**
+Chhota, khud ka Minecraft launcher — Python + PyQt6. Offline singleplayer ke saath Fabric aur Forge dono mod loaders support karta hai. Website source `website/` folder me hai (is repo par GitHub Pages enabled nahi hai).
 
 > **Note:** Ye offline/singleplayer launcher hai. Cracked multiplayer ya account features nahi deta.
 
@@ -70,10 +69,27 @@ Website preview: **[ghuduguu.github.io/minecraft-launcher](https://ghuduguu.gith
 2. Source se chalane par Python script hai — SmartScreen warning nahi aati.
 3. `.exe` ke liye `build_exe.bat` chalao, ya `v1.0` jaisa tag push karo → GitHub Actions automatically
    release me `Mavix.exe` attach karega.
-4. Website `website/` folder se GitHub Pages par auto deploy hota hai (`deploy-pages.yml`).
+4. Website `website/` folder static source hai; is repo par Pages enabled nahi hai, isliye koi Pages workflow nahi hai.
 5. Unsigned exe par pehli baar *More info → Run anyway* aayega — ye normal hai. Source open aur
    har build GitHub Actions se banayi jaati hai, to users verify kar sakte hain. Certificate tab lena
    jab budget ho.
+
+## Local verification (before push)
+
+Source ya UI badalne ke baad ye chalao — yahi checks CI bhi chalaati hai:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File verify.ps1
+```
+
+Ye `tools/verify_release.py` (icon, version file, build script, workflows, imports,
+assets, branding sync) aur saare tests chalaata hai. Pre-push guardrail install karne ke liye:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install_hooks.ps1
+```
+
+Iske baad har `git push` se pehle verification automatically chalti hai; fail hone par push ruk jata hai.
 
 ## Limits
 
@@ -118,8 +134,8 @@ launcher/
     main_window.py  - PyQt6 UI
     mods_dialog.py  - mods manager dialog
     theme.py        - dark stylesheet
-website/            - GitHub Pages static site
-.github/workflows/  - build.yml + deploy-pages.yml
+website/            - static website source (no Pages deploy)
+.github/workflows/  - build.yml + build-windows.yml
 ```
 ## Code Signing
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).

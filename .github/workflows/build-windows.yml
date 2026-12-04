@@ -42,6 +42,8 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
+          python tools/verify_release.py
+          python test_build_readiness.py
           python test_ms_auth.py
           python smoke_test.py
           python test_ui_offscreen.py
