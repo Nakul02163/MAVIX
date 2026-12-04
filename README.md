@@ -1,9 +1,9 @@
 # Mavix
 
-[![Build Windows exe](https://github.com/Nakul02163/MiniLauncher/actions/workflows/build.yml/badge.svg)](https://github.com/Nakul02163/MiniLauncher/actions/workflows/build.yml)
-[![Deploy website](https://github.com/Nakul02163/MiniLauncher/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Nakul02163/MiniLauncher/actions/workflows/deploy-pages.yml)
+[![Build Windows exe](https://github.com/Nakul02163/MAVIX/actions/workflows/build.yml/badge.svg)](https://github.com/Nakul02163/MAVIX/actions/workflows/build.yml)
+[![Deploy website](https://github.com/Nakul02163/MAVIX/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Nakul02163/MAVIX/actions/workflows/deploy-pages.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows-0078d6.svg)](https://github.com/Nakul02163/MiniLauncher/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078d6.svg)](https://github.com/Nakul02163/MAVIX/releases/latest)
 
 Chhota, khud ka Minecraft launcher — Python + PyQt6. Offline singleplayer ke saath Fabric aur Forge dono mod loaders support karta hai. Website: **[ghuduguu.github.io/minecraft-launcher](https://ghuduguu.github.io/minecraft-launcher/)**
 
@@ -30,13 +30,13 @@ Chhota, khud ka Minecraft launcher — Python + PyQt6. Offline singleplayer ke s
 
 **Option A — exe (easy):**
 
-1. [Latest Release](https://github.com/Nakul02163/MiniLauncher/releases/latest) se `Mavix.exe` download karo.
+1. [Latest Release](https://github.com/Nakul02163/MAVIX/releases/latest) se `Mavix.exe` download karo.
 2. Run karo → version list load hone do → **Install / Update** → **Play**.
 
 **Option B — source (no warning):**
 
 ```bat
-git clone https://github.com/Nakul02163/MiniLauncher.git
+git clone https://github.com/Nakul02163/MAVIX.git
 cd minecraft-launcher
 pip install -r requirements.txt
 python -m launcher
